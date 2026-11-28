@@ -1152,6 +1152,7 @@ const HE_PHRASES = {
   'מכרעים':'lunge',
   'לאנג':'lunge',
   'פלאנק':'plank',
+  'פלאנק סטטי':'plank',
   'לוח':'plank',
   'כפיפות בטן':'crunch',
   'כפיפת בטן':'crunch',
@@ -1536,6 +1537,7 @@ function pickerResults(){
     return list.sort((a,b)=> (labels.has(b)-labels.has(a)) || a.n.localeCompare(b.n));
   }
   const {phrase, word} = pickerGroups(q);
+  const direct = findExerciseEntry(q);   // התרגיל שהשם המוקלד מזהה ישירות — תמיד ראשון
   const isLatin = /^[a-z0-9\s\-]+$/.test(q);
   const scored = [];
   for(const e of list){
@@ -1543,6 +1545,8 @@ function pickerResults(){
     const he = (labels.get(e)||'').toLowerCase();
     let s = 0, hit = false;
     if(he && he.includes(q)){ s += 20; hit = true; }
+    if(e === direct){ s += 50; hit = true; }
+    if(he && (he===q || he.startsWith(q+' '))) s += 15;   // שם מדויק / תחילת שם — קודם
     if(isLatin && n.includes(q)){ s += 12; hit = true; }
     for(const g of phrase) if(g.every(w=>n.includes(w))){ s += 4 + g.length; hit = true; }
     // חיפוש לפי שם שריר בעברית (למשל "בטן", "חזה")
