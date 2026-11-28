@@ -429,6 +429,27 @@
   }
   .mode-btn.active{background:linear-gradient(135deg,var(--accent-grad-a),var(--accent-grad-b)); color:#fff;}
   .mode-btn:active{transform:scale(.97);}
+  .warmup-toggle{
+    display:flex; align-items:center; gap:12px; width:100%; text-align:right;
+    padding:12px 14px; margin-bottom:14px; cursor:pointer; font-family:inherit; color:var(--text);
+    background:rgba(var(--glass-rgb),0.05); border:1px solid var(--border-bright); border-radius:var(--radius-sm);
+  }
+  .warmup-toggle .wt-text{flex:1; display:flex; flex-direction:column; gap:2px;}
+  .warmup-toggle .wt-title{font-size:15px; font-weight:800;}
+  .warmup-toggle .wt-sub{font-size:12px; color:var(--text-dim);}
+  .warmup-toggle .wt-switch{
+    position:relative; width:46px; height:26px; border-radius:13px; flex-shrink:0;
+    background:rgba(var(--glass-rgb),0.15); transition:background .2s ease;
+  }
+  .warmup-toggle .wt-switch::after{
+    content:''; position:absolute; top:3px; right:3px; width:20px; height:20px; border-radius:50%;
+    background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.3); transition:right .2s ease;
+  }
+  .warmup-toggle.on{border-color:var(--accent); background:rgba(var(--accent-rgb),0.10);}
+  .warmup-toggle.on .wt-switch{background:linear-gradient(135deg,var(--accent-grad-a),var(--accent-grad-b));}
+  .warmup-toggle.on .wt-switch::after{right:23px;}
+  .ex-card.ex-warmup{border-color:rgba(var(--accent-rgb),0.45);}
+  .warmup-badge{font-size:11px; font-weight:800; color:var(--accent); margin-inline-start:6px;}
 
   .section-label{
     font-size:11px; font-weight:800; color:var(--text-dim);
@@ -1155,6 +1176,7 @@ const HE_EXACT = {
   'פלאנק צד':"Side Bridge",
   'לג קרל':"Seated Leg Curl",
   'לחיצה מעל הראש':"Dumbbell Shoulder Press",
+  'ריצת חימום':"Running, Treadmill",
   'סומו סקוואט':"Plie Dumbbell Squat",
   'סקוואט בולגרי':"Split Squat with Dumbbells",
   'מכרעים בולגרים':"Split Squat with Dumbbells",
@@ -1288,6 +1310,7 @@ const HE_PHRASES = {
   'גגינג ג\u05f3קס':'jumping jack',
   'ספרינטים':'sprint',
   'ריצה':'running',
+  'ריצת חימום':'running',
   'עליות על קופסה':'step up',
   'סטפ אפ':'step up',
   'כפיפות צד':'side bend',
@@ -1587,7 +1610,7 @@ function heLabelMap(){
     }
   }
   // שם תצוגה מועדף כשיש כמה שמות לאותו תרגיל
-  const PREF = {'Pushups':'שכיבות סמיכה','Standing Dumbbell Triceps Extension':'פשיטת מרפק','Hyperextensions (Back Extensions)':'הרחבת גב'};
+  const PREF = {'Pushups':'שכיבות סמיכה','Standing Dumbbell Triceps Extension':'פשיטת מרפק','Hyperextensions (Back Extensions)':'הרחבת גב','Running, Treadmill':'ריצה'};
   for(const n in PREF){ const e = EX_BY_NAME.get(n.toLowerCase()); if(e && findExerciseEntry(PREF[n])===e) m.set(e, PREF[n]); }
   // שאר התרגילים — מהתרגום המלא של המאגר
   for(const e of EX_DB){
@@ -2213,6 +2236,12 @@ function defaultPlan(){
 function defaultExercise(){
   return {name:'', sets:3, reps:'10', mode:'reps', timeSeconds:30, restSet:'', restExercise:'', bilateral:false, unit:'kg'};
 }
+// חימום ריצה — 5 דקות, נכנס כתרגיל רגיל בתחילת התוכנית
+const WARMUP_NAME = 'ריצת חימום';
+function warmupExercise(){
+  return {name:WARMUP_NAME, sets:1, reps:'1', mode:'time', timeSeconds:300, restSet:'', restExercise:'', bilateral:false, unit:'kg', warmup:true};
+}
+function planHasWarmup(plan){ return !!(plan && plan.exercises && plan.exercises.some(ex=>ex.warmup)); }
 function exampleWorkout(){
   return {
     id: uid(),
@@ -2920,7 +2949,7 @@ function renderEditor(){
   const exHtml = d.exercises.map((ex,i)=>{
     const adv = state.advOpen.has(i);
     return `
-    <div class="ex-card">
+    <div class="ex-card${ex.warmup?' ex-warmup':''}">
       <div class="ex-card-head">
         <div class="ex-num">${i+1}</div>
         <div class="field">
@@ -2964,7 +2993,7 @@ function renderEditor(){
       ${(()=>{
         if(!ex.name) return '';
         const entry = findExerciseEntry(ex.name);
-        const usesW = !entry || entry.e !== 'body only';   // מסתירים רק תרגילי משקל-גוף מזוהים
+        const usesW = !ex.warmup && (!entry || entry.e !== 'body only');   // מסתירים תרגילי משקל-גוף מזוהים וחימום
         if(!usesW) return '';
         const u = exUnit(ex);
         const dispVal = (ex._wkg!=null) ? fmtKg(fromKg(ex._wkg,u)) : '';
@@ -3030,6 +3059,14 @@ function renderEditor(){
         <input type="number" inputmode="numeric" min="0" value="${escapeHtml(d.defaultRestExercise)}" data-bind="defaultRestExercise">
       </div>
     </div>
+
+    <button type="button" class="warmup-toggle ${planHasWarmup(d)?'on':''}" data-action="toggle-warmup" aria-pressed="${planHasWarmup(d)}">
+      <span class="wt-text">
+        <span class="wt-title">🏃 חימום ריצה — 5 דקות</span>
+        <span class="wt-sub">נכנס כתרגיל ראשון באימון</span>
+      </span>
+      <span class="wt-switch"></span>
+    </button>
 
     <div class="section-label">תרגילים</div>
     ${exHtml}
@@ -3499,7 +3536,7 @@ function startSession(plan){
     const imgData = findExerciseImage(e.name);
     const dbEntry = findExerciseEntry(e.name);
     const muscles = dbEntry ? dbEntry.m : [];
-    return {...e, _img: imgData, _muscles: muscles, _equip: dbEntry ? dbEntry.e : 'unknown'};
+    return {...e, _img: imgData, _muscles: muscles, _equip: e.warmup ? 'body only' : (dbEntry ? dbEntry.e : 'unknown')};
   });
   state.session = {
     plan: {...plan, exercises},
@@ -3932,7 +3969,8 @@ document.body.addEventListener('click', async (e)=>{
         restSet: ex.restSet===''||ex.restSet==null ? '' : clampNum(ex.restSet,0,0),
         restExercise: ex.restExercise===''||ex.restExercise==null ? '' : clampNum(ex.restExercise,0,0),
         bilateral: !!ex.bilateral,
-        unit: ex.unit==='lbs' ? 'lbs' : 'kg'
+        unit: ex.unit==='lbs' ? 'lbs' : 'kg',
+        ...(ex.warmup ? {warmup:true} : {})
       })).filter(ex=>ex.name);
       const idx = state.plans.findIndex(p=>p.id===d.id);
       if(idx>=0) state.plans[idx]=d; else state.plans.push(d);
@@ -3945,6 +3983,16 @@ document.body.addEventListener('click', async (e)=>{
     case 'add-ex':
       openPicker(null);
       break;
+    case 'toggle-warmup': {
+      const d = state.editorDraft;
+      if(!d) break;
+      if(planHasWarmup(d)) d.exercises = d.exercises.filter(ex=>!ex.warmup);
+      else d.exercises.unshift(warmupExercise());
+      state.advOpen = new Set();
+      state.previewOpen = null;
+      render();
+      break;
+    }
     case 'open-picker':
       openPicker(index);
       break;
