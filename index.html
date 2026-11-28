@@ -1177,6 +1177,10 @@ const HE_EXACT = {
   'לג קרל':"Seated Leg Curl",
   'לחיצה מעל הראש':"Dumbbell Shoulder Press",
   'ריצת חימום':"Running, Treadmill",
+  'חתירה בפולי תחתון אחיזה רחבה':"Seated Cable Rows",
+  'חתירה בפולי תחתון':"Seated Cable Rows",
+  'חתירה בפולי':"Seated Cable Rows",
+  'חתירה אחיזה רחבה':"Seated Cable Rows",
   'סומו סקוואט':"Plie Dumbbell Squat",
   'סקוואט בולגרי':"Split Squat with Dumbbells",
   'מכרעים בולגרים':"Split Squat with Dumbbells",
@@ -1282,6 +1286,10 @@ const HE_PHRASES = {
   'פולי עליון':'lat pulldown',
   'חתירה בישיבה':'seated row',
   'חתירה בכבל':'cable row',
+  'חתירה בפולי תחתון אחיזה רחבה':'seated cable rows',
+  'חתירה בפולי תחתון':'seated cable rows',
+  'חתירה בפולי':'seated cable rows',
+  'חתירה אחיזה רחבה':'seated cable rows',
   'חתירה בעמידה':'bent over row',
   'חתירת מוט':'barbell row',
   'חתירה':'row',
@@ -1610,7 +1618,7 @@ function heLabelMap(){
     }
   }
   // שם תצוגה מועדף כשיש כמה שמות לאותו תרגיל
-  const PREF = {'Pushups':'שכיבות סמיכה','Standing Dumbbell Triceps Extension':'פשיטת מרפק','Hyperextensions (Back Extensions)':'הרחבת גב','Running, Treadmill':'ריצה'};
+  const PREF = {'Pushups':'שכיבות סמיכה','Standing Dumbbell Triceps Extension':'פשיטת מרפק','Hyperextensions (Back Extensions)':'הרחבת גב','Running, Treadmill':'ריצה','Seated Cable Rows':'חתירה בישיבה'};
   for(const n in PREF){ const e = EX_BY_NAME.get(n.toLowerCase()); if(e && findExerciseEntry(PREF[n])===e) m.set(e, PREF[n]); }
   // שאר התרגילים — מהתרגום המלא של המאגר
   for(const e of EX_DB){
