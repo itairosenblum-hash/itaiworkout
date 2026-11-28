@@ -1118,6 +1118,40 @@ const EX_DB = JSON.parse(document.getElementById('exdb').textContent);
 const IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
 const EX_BY_NAME = new Map(EX_DB.map(e=>[e.n.toLowerCase(), e]));
 
+// תרגום מדויק (שם עברי -> שם במאגר) לביטויים שהחיפוש המעורפל מתאים בהם לתרגיל הלא נכון
+const HE_EXACT = {
+  'הרמת מתים':"Barbell Deadlift",
+  'חתירה':"Bent Over Barbell Row",
+  'חתירת מוט':"Bent Over Barbell Row",
+  'חתירת משקולות':"Bent Over Two-Dumbbell Row",
+  'חתירה חד ידנית':"One-Arm Dumbbell Row",
+  'הרחקת כתפים קדמית':"Front Dumbbell Raise",
+  'הרמת כתפיים':"Dumbbell Shrug",
+  'מקבילים':"Dips - Chest Version",
+  'כפיפת ברך':"Lying Leg Curls",
+  'פולי עליון':"Wide-Grip Lat Pulldown",
+  'לחיצת כתפים':"Barbell Shoulder Press",
+  'פרס מוט מעל הראש':"Barbell Shoulder Press",
+  'כפיפת מרפק':"Dumbbell Bicep Curl",
+  'קרל כבל':"Standing Biceps Cable Curl",
+  'עליות על קופסה':"Dumbbell Step Ups",
+  'ספרינטים':"Wind Sprints",
+  'דדליפט רגל אחת':"Kettlebell One-Legged Deadlift",
+  'טריצפס מעל הראש':"Cable Rope Overhead Triceps Extension",
+  'לחיצת חזה בשיפוע':"Barbell Incline Bench Press - Medium Grip",
+  'סרטן':"\u05d4\u05dc\u05d9\u05db\u05ea \u05e1\u05e8\u05d8\u05df",
+  'שכיבות סמיכה צרות':"Push-Ups - Close Triceps Position",
+  'שכיבות צרות':"Push-Ups - Close Triceps Position",
+  'וי אפ':"Jackknife Sit-Up",
+  'סקאל קראשר':"EZ-Bar Skullcrusher",
+  'לחיצת חזה במכונה':"Machine Bench Press",
+  'ריורס לאנג':"Dumbbell Rear Lunge",
+  'צירוף ירך':"Thigh Adductor",
+  'פלאנק צד':"Side Bridge",
+  'לג קרל':"Seated Leg Curl",
+  'לחיצה מעל הראש':"Dumbbell Shoulder Press"
+};
+
 // Common full-phrase mappings (Hebrew exercise name -> English search terms)
 const HE_PHRASES = {
   'גובלט סקוואט':'goblet squat',
@@ -1156,6 +1190,7 @@ const HE_PHRASES = {
   'לוח':'plank',
   'כפיפות בטן':'crunch',
   'כפיפת בטן':'crunch',
+  'קראנץ':'crunch',
   'הרמת רגליים תלוי':'hanging leg raise',
   'הרמת רגליים':'leg raise',
   'הרמת רגלים':'leg raise',
@@ -1443,13 +1478,18 @@ function findExerciseEntry(name){
   }
 
   // 1) exact phrase match via HE_PHRASES
-  let bestPhraseEn=null, bestPhraseLen=0;
+  let bestPhraseEn=null, bestPhraseLen=0, bestPhraseHe=null;
   for(const he in HE_PHRASES){
     const heLower = he.toLowerCase();
     if(norm.includes(heLower) && heLower.length>bestPhraseLen){
       bestPhraseEn = HE_PHRASES[he];
       bestPhraseLen = heLower.length;
+      bestPhraseHe = he;
     }
+  }
+  if(bestPhraseHe && HE_EXACT[bestPhraseHe]){
+    const ex = EX_BY_NAME.get(HE_EXACT[bestPhraseHe].toLowerCase());
+    if(ex) return ex;
   }
   if(bestPhraseEn){
     const hit = searchDBEntry(bestPhraseEn.split(' '));
@@ -1494,12 +1534,19 @@ const EQUIP_ORDER = ['body only','dumbbell','barbell','cable','machine','kettleb
 let _heLabelCache = null;
 function heLabelMap(){
   if(_heLabelCache) return _heLabelCache;
-  const m = new Map();
+  // עדיפות לשם עברי שכל מילות התרגום שלו מופיעות בשם האנגלי
+  // (כך "כפיפות אלכסוניות" = bicycle crunch לא "יגנוב" את Crunches הבסיסי)
+  const m = new Map(), best = new Map();
   for(const he of Object.keys(HE_PHRASES)){
     const e = findExerciseEntry(he);
     if(!e) continue;
-    const cur = m.get(e);
-    if(!cur || he.length > cur.length) m.set(e, he);
+    const n = e.n.toLowerCase();
+    const full = HE_PHRASES[he].toLowerCase().split(' ').every(w=>n.includes(w)) ? 1 : 0;
+    const cur = best.get(e);
+    if(!cur || full > cur.full || (full===cur.full && he.length > cur.he.length)){
+      best.set(e, {he, full});
+      m.set(e, he);
+    }
   }
   return (_heLabelCache = m);
 }
