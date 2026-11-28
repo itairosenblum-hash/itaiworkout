@@ -499,6 +499,58 @@
     border:1.5px dashed rgba(var(--glass-rgb),0.18); background:transparent; color:var(--text-dim);
   }
 
+  /* ---------- בוחר תרגילים לפי אנימציה (GIF) ---------- */
+  #picker-root:empty{display:none;}
+  .pk-overlay{
+    position:fixed; inset:0; z-index:95; display:flex; flex-direction:column;
+    height:var(--app-height, 100vh);
+    background:var(--surface-solid);
+    animation:fadeIn .18s ease;
+  }
+  .pk-head{
+    display:flex; align-items:center; gap:10px; padding:12px 14px 8px;
+    border-bottom:1px solid var(--border); flex-shrink:0;
+  }
+  .pk-head h2{flex:1; margin:0; font-size:18px; font-weight:800;}
+  .field.pk-search{padding:8px 14px 4px; margin:0; flex-shrink:0;}
+  .pk-search input{width:100%;}
+  .pk-chips{
+    display:flex; gap:6px; overflow-x:auto; padding:6px 14px; flex-shrink:0;
+    scrollbar-width:none; -webkit-overflow-scrolling:touch;
+  }
+  .pk-chips::-webkit-scrollbar{display:none;}
+  .pk-chip{
+    flex-shrink:0; padding:6px 12px; border-radius:999px; font-size:13px; font-weight:700;
+    font-family:inherit; color:var(--text-dim); background:rgba(var(--glass-rgb),0.06);
+    border:1px solid var(--border); cursor:pointer; white-space:nowrap;
+  }
+  .pk-chip.active{background:rgba(var(--accent-rgb),0.18); border-color:var(--accent); color:var(--accent);}
+  .pk-count{padding:2px 14px 6px; font-size:12px; color:var(--text-dim); flex-shrink:0;}
+  .pk-grid{
+    flex:1; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+    display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr));
+    grid-auto-rows:max-content; gap:10px; padding:4px 14px 14px; align-content:start;
+  }
+  .pk-card{
+    display:flex; flex-direction:column; text-align:right; padding:0; overflow:hidden;
+    font-family:inherit; color:var(--text); cursor:pointer;
+    background:rgba(var(--glass-rgb),0.05); border:1px solid var(--border-bright);
+    border-radius:var(--radius-sm);
+  }
+  .pk-card:active{transform:scale(.97); border-color:var(--accent);}
+  .pk-media{position:relative; width:100%; height:0; padding-top:75%; flex-shrink:0; background:#fff; overflow:hidden;}
+  .pk-media img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block;}
+  .pk-media img.pk-b{animation:gifFrameB 2.4s ease-in-out infinite; opacity:0;}
+  .pk-media .pk-none{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:26px; color:var(--text-dim); background:rgba(var(--glass-rgb),0.06);}
+  .pk-info{flex-shrink:0; padding:7px 9px 9px; display:flex; flex-direction:column; gap:2px;}
+  .pk-name{font-size:14px; font-weight:800; line-height:1.25;}
+  .pk-sub{font-size:11px; color:var(--text-dim); line-height:1.3; direction:ltr; text-align:right;}
+  .pk-tags{font-size:11px; color:var(--accent); font-weight:700;}
+  .pk-more{grid-column:1/-1;}
+  .pk-empty{grid-column:1/-1; text-align:center; color:var(--text-dim); padding:30px 10px; font-size:14px;}
+  .pk-foot{padding:10px 14px calc(10px + env(safe-area-inset-bottom)); border-top:1px solid var(--border); flex-shrink:0;}
+  @media (prefers-reduced-motion: reduce){ .pk-media img.pk-b{animation:none;} }
+
   /* ---------- session ---------- */
   .session-head{margin-bottom:16px;}
   .session-head .plan-name{font-size:13px; color:var(--text-dim); font-weight:700;}
@@ -1064,6 +1116,7 @@ if(window.visualViewport){
    ========================================================= */
 const EX_DB = JSON.parse(document.getElementById('exdb').textContent);
 const IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
+const EX_BY_NAME = new Map(EX_DB.map(e=>[e.n.toLowerCase(), e]));
 
 // Common full-phrase mappings (Hebrew exercise name -> English search terms)
 const HE_PHRASES = {
@@ -1349,6 +1402,10 @@ function findExerciseEntry(name){
   const norm = name.trim().toLowerCase();
   if(!norm) return null;
 
+  // 0) שם מדויק מהמאגר (תרגיל שנבחר מהגלריה ואין לו שם עברי)
+  const exact = EX_BY_NAME.get(norm);
+  if(exact) return exact;
+
   // Helper that returns DB entry instead of image paths
   function searchDBEntry(keywords){
     keywords = [...new Set(keywords.map(k=>k.toLowerCase()))].filter(Boolean);
@@ -1399,6 +1456,207 @@ function findExerciseImage(name){
   const e = findExerciseEntry(name);
   if(!e || !e.i) return null;
   return { a: IMG_BASE + e.i, b: e.i2 ? IMG_BASE + e.i2 : IMG_BASE + e.i };
+}
+
+/* =========================================================
+   בוחר תרגילים ויזואלי — גלריית אנימציות (2 פריימים מתחלפים)
+   ========================================================= */
+function pkMuscle(m){ return (typeof MUSCLE_HE!=='undefined' && MUSCLE_HE[m]) || m; }
+const MUSCLE_ORDER = ['chest','lats','middle back','shoulders','biceps','triceps','abdominals','quadriceps','hamstrings','glutes','calves','lower back','traps','forearms','adductors','abductors','neck'];
+const EQUIP_HE = {
+  'body only':'משקל גוף','dumbbell':'משקולות','barbell':'מוט','cable':'כבל','machine':'מכונה',
+  'kettlebells':'קטלבל','bands':'גומיות','medicine ball':'כדור כוח','exercise ball':'כדור פיזיו',
+  'e-z curl bar':'מוט EZ','foam roll':'רולר','other':'אחר'
+};
+const EQUIP_ORDER = ['body only','dumbbell','barbell','cable','machine','kettlebells','bands'];
+
+// שם עברי לכל רשומה במאגר — רק אם השם העברי מחזיר בדיוק את אותה רשומה
+// (כך התמונה והמשקל בזמן האימון תמיד יתאימו לתרגיל שנבחר)
+let _heLabelCache = null;
+function heLabelMap(){
+  if(_heLabelCache) return _heLabelCache;
+  const m = new Map();
+  for(const he of Object.keys(HE_PHRASES)){
+    const e = findExerciseEntry(he);
+    if(!e) continue;
+    const cur = m.get(e);
+    if(!cur || he.length > cur.length) m.set(e, he);
+  }
+  return (_heLabelCache = m);
+}
+function pickerNameFor(entry){
+  return heLabelMap().get(entry) || entry.n;
+}
+
+// מפרק את החיפוש לקבוצות מילים באנגלית:
+// ביטוי עברי מוכר (או התחלה שלו) => קבוצה שכל מילותיה חייבות להופיע; מילה בודדת => קבוצה של מילה אחת
+function pickerGroups(q){
+  const norm = q.trim().toLowerCase();
+  const phrase = [], word = [];
+  const seen = new Set();
+  const add = (arr, ws)=>{ const k = ws.join(' '); if(!seen.has(k)){ seen.add(k); arr.push(ws); } };
+  for(const he in HE_PHRASES){
+    const h = he.toLowerCase();
+    if(norm.includes(h) || (norm.length>=2 && h.startsWith(norm))) add(phrase, HE_PHRASES[he].toLowerCase().split(' '));
+  }
+  for(const w of norm.split(/[\s,.\-\u05be'"\u05f3()]+/).filter(Boolean)){
+    if(HE_WORDS[w]) HE_WORDS[w].forEach(k=>add(word,[k.toLowerCase()]));
+    else if(/^[a-z0-9]+$/.test(w)) add(word,[w]);
+  }
+  return {phrase, word};
+}
+
+function pickerResults(){
+  const p = state.picker;
+  const labels = heLabelMap();
+  let list = EX_DB.filter(e => e.i &&
+    (!p.muscle || (e.m||[]).includes(p.muscle)) &&
+    (!p.equip || e.e === p.equip));
+  const q = (p.q||'').trim().toLowerCase();
+  if(!q){
+    // ללא חיפוש: קודם תרגילים מוכרים (עם שם עברי), אחר כך לפי א"ב
+    return list.sort((a,b)=> (labels.has(b)-labels.has(a)) || a.n.localeCompare(b.n));
+  }
+  const {phrase, word} = pickerGroups(q);
+  const isLatin = /^[a-z0-9\s\-]+$/.test(q);
+  const scored = [];
+  for(const e of list){
+    const n = e.n.toLowerCase();
+    const he = (labels.get(e)||'').toLowerCase();
+    let s = 0, hit = false;
+    if(he && he.includes(q)){ s += 20; hit = true; }
+    if(isLatin && n.includes(q)){ s += 12; hit = true; }
+    for(const g of phrase) if(g.every(w=>n.includes(w))){ s += 4 + g.length; hit = true; }
+    // חיפוש לפי שם שריר בעברית (למשל "בטן", "חזה")
+    for(const m of (e.m||[])){
+      const mh = (pkMuscle(m)||'').toLowerCase();
+      if(mh && q.length>=2 && (mh.startsWith(q) || q.includes(mh))){ s += 3; hit = true; }
+    }
+    let wHits = 0;
+    for(const g of word) if(n.includes(g[0])) wHits++;
+    // מילים בודדות: אם אין ביטוי מוכר — מספיק שכל המילים יופיעו; אחרת רק מוסיפות ניקוד
+    if(!phrase.length && word.length && wHits===word.length) hit = true;
+    s += wHits;
+    if(hit) scored.push([s,e]);
+  }
+  scored.sort((a,b)=> b[0]-a[0] || (labels.has(b[1])-labels.has(a[1])) || a[1].n.length-b[1].n.length);
+  return scored.map(x=>x[1]);
+}
+
+function pickerCardHtml(e){
+  const idx = EX_DB.indexOf(e);
+  const he = heLabelMap().get(e);
+  const a = IMG_BASE + e.i, b = e.i2 ? IMG_BASE + e.i2 : null;
+  const tags = [(e.m||[]).map(m=>pkMuscle(m)).join(', '), e.e ? (EQUIP_HE[e.e]||e.e) : ''].filter(Boolean).join(' · ');
+  return `<button type="button" class="pk-card" data-action="picker-pick" data-db="${idx}">
+    <div class="pk-media">
+      <img class="pk-a" src="${a}" alt="" loading="lazy" decoding="async">
+      ${b ? `<img class="pk-b" src="${b}" alt="" loading="lazy" decoding="async">` : ''}
+    </div>
+    <div class="pk-info">
+      <div class="pk-name">${escapeHtml(he || e.n)}</div>
+      ${he ? `<div class="pk-sub">${escapeHtml(e.n)}</div>` : ''}
+      <div class="pk-tags">${escapeHtml(tags)}</div>
+    </div>
+  </button>`;
+}
+
+function renderPickerGrid(){
+  const grid = document.getElementById('pk-grid');
+  const cnt = document.getElementById('pk-count');
+  if(!grid) return;
+  const res = pickerResults();
+  const shown = res.slice(0, state.picker.limit);
+  grid.innerHTML = shown.length
+    ? shown.map(pickerCardHtml).join('') +
+      (res.length > shown.length ? `<button type="button" class="btn btn-ghost btn-block pk-more" data-action="picker-more">הצג עוד (${res.length - shown.length})</button>` : '')
+    : `<div class="pk-empty">לא נמצאו תרגילים. נסה מילה אחרת או בטל סינון.</div>`;
+  if(cnt) cnt.textContent = `${res.length} תרגילים`;
+  // תמונה שלא נטענה — מסתירים את הפריים ומציגים סימן
+  grid.querySelectorAll('.pk-media img').forEach(img=>{
+    img.onerror = function(){
+      const media = this.parentElement;
+      this.remove();
+      if(media && !media.querySelector('img') && !media.querySelector('.pk-none')){
+        media.insertAdjacentHTML('beforeend','<div class="pk-none">📷</div>');
+      }
+    };
+  });
+}
+
+function renderPickerChips(){
+  const p = state.picker;
+  const mEl = document.getElementById('pk-muscles');
+  const eEl = document.getElementById('pk-equip');
+  if(mEl) mEl.innerHTML =
+    `<button type="button" class="pk-chip ${!p.muscle?'active':''}" data-action="picker-muscle" data-val="">כל השרירים</button>` +
+    MUSCLE_ORDER.map(m=>`<button type="button" class="pk-chip ${p.muscle===m?'active':''}" data-action="picker-muscle" data-val="${m}">${pkMuscle(m)}</button>`).join('');
+  if(eEl) eEl.innerHTML =
+    `<button type="button" class="pk-chip ${!p.equip?'active':''}" data-action="picker-equip" data-val="">כל הציוד</button>` +
+    EQUIP_ORDER.map(q=>`<button type="button" class="pk-chip ${p.equip===q?'active':''}" data-action="picker-equip" data-val="${q}">${EQUIP_HE[q]}</button>`).join('');
+}
+
+function openPicker(targetIndex){
+  const cur = (targetIndex!=null && state.editorDraft) ? state.editorDraft.exercises[targetIndex] : null;
+  state.picker = { target: targetIndex, q: '', muscle: '', equip: '', limit: 40 };
+  let root = document.getElementById('picker-root');
+  if(!root){ root = document.createElement('div'); root.id='picker-root'; document.body.appendChild(root); }
+  root.innerHTML = `<div class="pk-overlay" role="dialog" aria-label="בחירת תרגיל">
+    <div class="pk-head">
+      <h2>${cur && cur.name ? 'החלפת תרגיל' : 'בחירת תרגיל'}</h2>
+      <button class="icon-btn" data-action="picker-close" aria-label="סגירה">${icon('x')}</button>
+    </div>
+    <div class="field pk-search"><input type="search" id="pk-q" placeholder="חיפוש בעברית או באנגלית, למשל חזה / squat" autocomplete="off" data-picker-search="1"></div>
+    <div class="pk-chips" id="pk-muscles"></div>
+    <div class="pk-chips" id="pk-equip"></div>
+    <div class="pk-count" id="pk-count"></div>
+    <div class="pk-grid" id="pk-grid"></div>
+    <div class="pk-foot">
+      <button class="btn btn-ghost btn-block" data-action="picker-manual">${icon('edit')}<span>${targetIndex!=null ? 'חזרה להקלדה ידנית' : 'הוספה ידנית (הקלדת שם)'}</span></button>
+    </div>
+  </div>`;
+  renderPickerChips();
+  renderPickerGrid();
+  try{ history.pushState({picker:1}, ''); }catch(e){}
+}
+
+function closePicker(fromPopState){
+  if(!state.picker) return;
+  state.picker = null;
+  const root = document.getElementById('picker-root');
+  if(root) root.innerHTML = '';
+  if(!fromPopState){
+    try{ if(history.state && history.state.picker) history.back(); }catch(e){}
+  }
+}
+window.addEventListener('popstate', ()=>{ if(state.picker) closePicker(true); });
+
+function applyPickedExercise(entry){
+  const d = state.editorDraft;
+  if(!d) return;
+  const p = state.picker;
+  const name = pickerNameFor(entry);
+  let idx = p.target;
+  if(idx==null || !d.exercises[idx]){
+    const ex = defaultExercise();
+    if(entry.m && entry.m.includes('abdominals') && /plank/i.test(entry.n)){ ex.mode='time'; ex.timeSeconds=30; }
+    d.exercises.push(ex);
+    idx = d.exercises.length-1;
+  }
+  const exd = d.exercises[idx];
+  exd.name = name;
+  const savedW = loadWeights();
+  const w = savedW[weightKey(name)];
+  exd._wkg = w ? w.w : null;
+  state.previewOpen = null;
+  closePicker(false);
+  render();
+  // גלילה לכרטיס התרגיל שנבחר
+  requestAnimationFrame(()=>{
+    const cards = app.querySelectorAll('.ex-card');
+    const c = cards[idx];
+    if(c) c.scrollIntoView({behavior:'smooth', block:'center'});
+  });
 }
 
 /* =========================================================
@@ -1824,6 +2082,7 @@ let state = {
   editorDraft:null,
   advOpen:new Set(),
   previewOpen: null, // index of ex card with open preview
+  picker: null, // בוחר התרגילים הוויזואלי (גלריה)
   session:null,
   modal:null // {title, body, confirmLabel, danger, onConfirm}
 };
@@ -2624,6 +2883,7 @@ function renderEditor(){
       </div>` : ''}
       <div class="ex-card-actions">
         <button class="icon-btn" data-action="toggle-adv" data-index="${i}" aria-label="הגדרות מנוחה">${icon('layers')}</button>
+        <button class="icon-btn" data-action="open-picker" data-index="${i}" aria-label="בחירה מהגלריה" title="בחירה מהגלריה">🎞</button>
         ${ex.name ? `<button class="icon-btn" data-action="preview-ex" data-index="${i}" aria-label="תצוגה מקדימה" title="הצג תמונה">👁</button>` : ''}
         <button class="icon-btn ${ex.bilateral?'bilateral-active':''}" data-action="toggle-bilateral" data-index="${i}" aria-label="תרגיל דו-צדדי" title="${ex.bilateral?'דו-צדדי (לחץ לביטול)':'חד-צדדי (לחץ לדו-צדדי)'}">⇄</button>
         <button class="icon-btn" data-action="move-up" data-index="${i}" aria-label="הזז למעלה" ${i===0?'disabled':''}>${icon('up')}</button>
@@ -3569,8 +3829,43 @@ document.body.addEventListener('click', async (e)=>{
       break;
     }
     case 'add-ex':
-      state.editorDraft.exercises.push(defaultExercise());
-      render();
+      openPicker(null);
+      break;
+    case 'open-picker':
+      openPicker(index);
+      break;
+    case 'picker-close':
+      closePicker(false);
+      break;
+    case 'picker-manual': {
+      const tgt = state.picker ? state.picker.target : null;
+      closePicker(false);
+      if(tgt==null){
+        state.editorDraft.exercises.push(defaultExercise());
+        render();
+        const cards = app.querySelectorAll('.ex-card');
+        const last = cards[cards.length-1];
+        const inp = last && last.querySelector('input[data-suggest="name"]');
+        if(inp){ last.scrollIntoView({block:'center'}); inp.focus(); }
+      }
+      break;
+    }
+    case 'picker-pick': {
+      const entry = EX_DB[parseInt(t.dataset.db,10)];
+      if(entry && state.picker) applyPickedExercise(entry);
+      break;
+    }
+    case 'picker-more':
+      if(state.picker){ state.picker.limit += 40; renderPickerGrid(); }
+      break;
+    case 'picker-muscle':
+    case 'picker-equip':
+      if(state.picker){
+        state.picker[action==='picker-muscle' ? 'muscle' : 'equip'] = t.dataset.val || '';
+        state.picker.limit = 40;
+        renderPickerChips(); renderPickerGrid();
+        const g = document.getElementById('pk-grid'); if(g) g.scrollTop = 0;
+      }
       break;
     case 'toggle-bilateral':
       state.editorDraft.exercises[index].bilateral = !state.editorDraft.exercises[index].bilateral;
@@ -3728,6 +4023,14 @@ document.body.addEventListener('input', (e)=>{
       const wkg = d.exercises[idx]._wkg;
       hint.textContent = (u==='lbs' && wkg!=null) ? `≈ ${fmtKg(wkg)} ק"ג` : '';
     }
+    return;
+  }
+
+  if(t.dataset && t.dataset.pickerSearch && state.picker){
+    state.picker.q = t.value;
+    state.picker.limit = 40;
+    renderPickerGrid();
+    const g = document.getElementById('pk-grid'); if(g) g.scrollTop = 0;
     return;
   }
 
