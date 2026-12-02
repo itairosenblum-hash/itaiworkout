@@ -594,6 +594,62 @@
     box-shadow:0 0 5px rgba(168,85,247,.5);
   }
 
+  /* ---------- רשימת תרגילי האימון (נפתחת בלחיצה על הכותרת העליונה) ---------- */
+  .screen-session .session-head{position:relative; z-index:30; cursor:pointer; -webkit-tap-highlight-color:transparent;}
+  .session-head .head-chevron{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:18px; height:18px; margin-inline-start:6px; vertical-align:middle;
+    color:var(--text-dim); transition:transform .25s ease;
+  }
+  .session-head .head-chevron svg{width:16px; height:16px;}
+  .session-head.list-open .head-chevron{transform:rotate(180deg);}
+  .ex-list-panel{
+    position:absolute; top:calc(100% + 6px); left:0; right:0;
+    max-height:calc(var(--app-height, 100vh) * 0.62);
+    overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+    background:var(--surface-solid);
+    border:1px solid rgba(var(--glass-rgb),0.12);
+    border-radius:var(--radius);
+    box-shadow:0 12px 32px rgba(0,0,0,.45);
+    padding:6px; cursor:default;
+    animation:exListIn .18s ease-out;
+  }
+  @keyframes exListIn{from{opacity:0; transform:translateY(-6px);} to{opacity:1; transform:none;}}
+  @media (prefers-reduced-motion: reduce){ .ex-list-panel{animation:none;} }
+  .ex-list-row{
+    display:flex; align-items:center; gap:10px; width:100%;
+    padding:8px 8px; border-radius:10px; text-align:right;
+    background:transparent; border:none; color:var(--text); font:inherit; cursor:pointer;
+  }
+  .ex-list-row + .ex-list-row{border-top:1px solid rgba(var(--glass-rgb),0.07);}
+  .ex-list-row.st-current{background:rgba(var(--glass-rgb),0.07); box-shadow:inset -3px 0 0 var(--accent);}
+  .ex-list-row.st-done .ex-list-name, .ex-list-row.st-skipped .ex-list-name{color:var(--text-dim);}
+  .ex-list-row.st-skipped .ex-list-name{text-decoration:line-through; text-decoration-color:rgba(239,68,68,.6);}
+  .ex-list-num{
+    flex:none; width:26px; height:26px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:12px; font-weight:800;
+    background:rgba(var(--glass-rgb),0.10); color:var(--text-dim);
+  }
+  .ex-list-num svg{width:14px; height:14px;}
+  .st-done .ex-list-num{background:#22c55e; color:#fff;}
+  .st-skipped .ex-list-num{background:#ef4444; color:#fff;}
+  .st-current .ex-list-num{background:linear-gradient(135deg, var(--accent), var(--accent-grad-b)); color:#fff; box-shadow:0 0 8px var(--accent-glow);}
+  .st-postponed .ex-list-num{background:#a855f7; color:#fff;}
+  .ex-list-thumb{flex:none; width:40px; height:30px; border-radius:6px; object-fit:cover; background:rgba(var(--glass-rgb),0.08);}
+  .ex-list-txt{flex:1; min-width:0;}
+  .ex-list-name{font-size:14px; font-weight:700; line-height:1.25; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .ex-list-meta{font-size:12px; color:var(--text-dim); margin-top:1px;}
+  .ex-list-chip{
+    flex:none; font-size:11px; font-weight:800; padding:3px 8px; border-radius:999px; white-space:nowrap;
+    background:rgba(var(--glass-rgb),0.10); color:var(--text-dim);
+  }
+  .st-done .ex-list-chip{background:rgba(34,197,94,.16); color:#22c55e;}
+  .st-skipped .ex-list-chip{background:rgba(239,68,68,.16); color:#ef4444;}
+  .st-current .ex-list-chip{background:var(--accent); color:#fff;}
+  .st-next .ex-list-chip{background:transparent; color:var(--accent); box-shadow:inset 0 0 0 1.5px var(--accent);}
+  .st-postponed .ex-list-chip{background:rgba(168,85,247,.16); color:#a855f7;}
+
   .session-main{
     flex:1; display:flex; flex-direction:column; align-items:center;
     justify-content:flex-start;
@@ -2724,6 +2780,10 @@ function fitSessionScreen(){
   if(ring) targets.push({el:ring, min:168, square:true});
   if(media) targets.push({el:media, min:110, square:false});
   if(!targets.length) return;
+  // הרשימה הנפתחת מרחפת מעל התוכן — לא מודדים אותה כחלק מהגלישה
+  const exList = screenEl.querySelector('.ex-list-panel');
+  if(exList) exList.style.display = 'none';
+  try{
   targets.forEach(t=>{ t.el.style.maxHeight=''; if(t.square) t.el.style.maxWidth=''; });
   screenEl.style.overflowY = '';
   // כיווץ הדרגתי בצעדים קטנים. חשוב: כיווץ בבת אחת בגודל כל הגלישה
@@ -2747,6 +2807,9 @@ function fitSessionScreen(){
   // רשת ביטחון: אם גם אחרי הכיווץ התוכן לא נכנס — עדיף לאפשר גלילה
   // מאשר לחתוך כפתורים או את האיור.
   if(screenEl.scrollHeight - screenEl.clientHeight > 1) screenEl.style.overflowY = 'auto';
+  } finally {
+    if(exList) exList.style.display = '';
+  }
 }
 
 function renderPreviewScreen(){
@@ -3259,6 +3322,39 @@ function renderBodySVG(muscles){
 </svg>`;
 }
 
+// סטטוס של כל תרגיל באימון הפעיל — עבור הרשימה הנפתחת מהכותרת.
+// 'done' | 'skipped' | 'current' | 'next' | 'postponed' | 'pending'
+function sessionExStatus(s, i){
+  const e = s.plan.exercises[i];
+  // במנוחה שבין תרגילים התרגיל הנוכחי כבר הסתיים (או דולג), והבא בתור הוא exIndex+1
+  const curDone = s.phase==='restExercise';
+  if(i < s.exIndex || (i===s.exIndex && curDone)) return e._skipped ? 'skipped' : 'done';
+  if(i === s.exIndex) return 'current';
+  if(i === s.exIndex+1) return 'next';
+  return e._postponed ? 'postponed' : 'pending';
+}
+function renderSessionExList(s){
+  const labels = {done:'בוצע', skipped:'דולג', current:'בתהליך', next:'הבא', postponed:'נדחה', pending:'טרם בוצע'};
+  const rows = s.plan.exercises.map((e,i)=>{
+    const st = sessionExStatus(s, i);
+    let chip = labels[st];
+    if(st==='current'){
+      chip += s.phase==='active' ? ` · סט ${s.setIndex}/${e.sets}` : ' · מנוחה';
+    }
+    const num = st==='done' ? icon('check') : st==='skipped' ? icon('x') : (i+1);
+    const thumb = e._img && e._img.a
+      ? `<img class="ex-list-thumb" src="${e._img.a}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '';
+    const meta = `${e.sets} ${Number(e.sets)===1?'סט':'סטים'}${exTargetLabel(e)?' × '+escapeHtml(exTargetLabel(e)):''}${e.bilateral?' · כל צד':''}`;
+    return `<button class="ex-list-row st-${st}" data-action="show-ex-info" data-exi="${i}">
+      <span class="ex-list-num">${num}</span>
+      ${thumb}
+      <span class="ex-list-txt"><div class="ex-list-name">${escapeHtml(e.name||'תרגיל')}</div><div class="ex-list-meta">${meta}</div></span>
+      <span class="ex-list-chip">${chip}</span>
+    </button>`;
+  }).join('');
+  return `<div class="ex-list-panel" data-action="ex-list-panel">${rows}</div>`;
+}
+
 function renderSession(){
   const s = state.session;
   const plan = s.plan;
@@ -3450,16 +3546,18 @@ function renderSession(){
   const wakeOn = !!s.wakeLock;
   const wakeSupported = ('wakeLock' in navigator);
 
+  const listOpen = !!s.listOpen;
   return `<div class="screen screen-session">
-    <div class="session-head">
+    <div class="session-head${listOpen?' list-open':''}" data-action="toggle-ex-list" role="button" aria-expanded="${listOpen?'true':'false'}" aria-label="הצגת כל תרגילי האימון">
       <div class="topbar" style="margin-bottom:0;">
         <div style="flex:1; text-align:center;">
           <div class="plan-name">${escapeHtml(plan.name)}</div>
-          <div class="progress-text">תרגיל ${s.exIndex+1} מתוך ${plan.exercises.length}</div>
+          <div class="progress-text">תרגיל ${s.exIndex+1} מתוך ${plan.exercises.length}<span class="head-chevron">${icon('down')}</span></div>
           <div class="workout-elapsed">${icon('clock')}<span id="workout-elapsed">00:00</span></div>
         </div>
       </div>
       <div class="segments">${segs}</div>
+      ${listOpen ? renderSessionExList(s) : ''}
     </div>
     <div class="session-main">
       ${main}
@@ -3913,6 +4011,21 @@ document.body.addEventListener('click', async (e)=>{
       }
       break;
     }
+    case 'toggle-ex-list': {
+      const s = state.session;
+      if(!s) break;
+      s.listOpen = !s.listOpen;
+      render();
+      if(s.listOpen){
+        // גלילה כך שהתרגיל הנוכחי יופיע ברשימה
+        const panel = document.querySelector('.ex-list-panel');
+        const cur = panel && (panel.querySelector('.st-current') || panel.querySelector('.st-next'));
+        if(panel && cur) panel.scrollTop = Math.max(0, cur.offsetTop - panel.clientHeight/2 + cur.offsetHeight/2);
+      }
+      break;
+    }
+    case 'ex-list-panel':
+      break;   // לחיצה על רקע הרשימה — לא סוגרת
     case 'show-ex-info': {
       const s = state.session;
       const exi = parseInt(t.dataset.exi, 10);
