@@ -2907,7 +2907,20 @@ function render(){
     case 'done': html = renderDone(); break;
   }
   const bgHtml = `<div id="app-bg"><img src="https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800&q=80" alt=""><div id="app-bg-overlay"></div></div>`;
+  // שמירת מיקום הגלילה: כשמרנדרים מחדש את אותו מסך (למשל עדכון ערך בעורך),
+  // ה-innerHTML יוצר אלמנט גלילה חדש שמתחיל ב-0 — לכן שומרים ומשחזרים.
+  const sameScreen = (render._lastScreen === state.screen) && state.screen !== 'session';
+  const prevScreenEl = app.querySelector('.screen');
+  const prevScroll = (sameScreen && prevScreenEl) ? prevScreenEl.scrollTop : 0;
   app.innerHTML = bgHtml + html;
+  if(sameScreen){
+    const newScreenEl = app.querySelector('.screen');
+    if(newScreenEl){
+      newScreenEl.style.animation = 'none'; // בלי הבהוב fadeIn בעדכון באותו מסך
+      newScreenEl.scrollTop = prevScroll;
+    }
+  }
+  render._lastScreen = state.screen;
   // fallback לתמונות התצוגה המקדימה בעורך (script שמוזרק ב-innerHTML לא רץ,
   // ולכן מחברים onerror כאן אחרי הרינדור)
   app.querySelectorAll('img.ex-inline-img, img.preview-thumb').forEach(img=>{
