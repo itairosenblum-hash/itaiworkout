@@ -1131,6 +1131,18 @@
   .ex-media-row--timed{justify-content:center;}
   .ex-media-row--timed .ex-image-wrap{max-height:190px;}
   .ex-media-row--timed .ex-body-svg{width:72px;}
+
+  /* ---------- זוגות (סופר-סט) ---------- */
+  .pair-badge{display:inline-block; margin:6px auto 2px; padding:4px 12px; border-radius:999px; font-size:13px; line-height:1.4; color:var(--accent-rest); border:1px solid currentColor;}
+  .pair-badge b{color:var(--text);}
+  .segments .seg.pair-wait{background:var(--accent); opacity:.45;}
+  .pair-label{font-size:13px; font-weight:700; color:var(--accent-rest); margin:6px 2px 0;}
+  .preview-item.pair-a, .preview-item.pair-b, .ex-card.in-pair{border-inline-start:4px solid var(--accent-rest);}
+  .pair-link{display:flex; justify-content:center; align-items:center; gap:10px; flex-wrap:wrap; margin:-4px 0 8px; font-size:13px; color:var(--text-dim);}
+  .pair-link button{min-height:36px; padding:4px 14px; border-radius:999px; border:1px dashed var(--border-bright); background:transparent; color:var(--text-dim); font:inherit; font-weight:600; cursor:pointer;}
+  .pair-link.on{padding:6px 10px; border:1px solid var(--accent-rest); border-radius:var(--radius-sm);}
+  .pair-link.on .pair-link-t{font-weight:700; color:var(--accent-rest);}
+  .pair-link.on input{width:56px; padding:6px; text-align:center; border-radius:8px; border:1px solid var(--border-bright); background:transparent; color:var(--text); font:inherit;}
 </style>
 </head>
 <body>
@@ -2044,9 +2056,19 @@ async function onAuthChanged(user){
 
 function attachCloudListeners(){
   // תוכניות
-  fbUnsubs.push(fbPlansRef().onSnapshot(snap=>{
+  fbUnsubs.push(fbPlansRef().onSnapshot({includeMetadataChanges:true}, snap=>{
     if(!snap.exists) return;
     const list = (snap.data().list) || [];
+    // סידור לזוגות: רק על נתונים מאושרים מהשרת, כדי לא לדרוס עם עותק ישן
+    if(!snap.metadata.fromCache && !snap.metadata.hasPendingWrites){
+      const arranged = applyPairLayouts(list);
+      if(arranged){
+        state.plans = arranged;
+        savePlans(arranged);
+        if(state.screen==='home') render();
+        return;
+      }
+    }
     if(JSON.stringify(list) === JSON.stringify(state.plans)) return;
     state.plans = list;
     try{ localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list)); }catch(e){}
@@ -2338,6 +2360,83 @@ function defaultExercise(){
 const WARMUP_NAME = 'ריצת חימום';
 function warmupExercise(){
   return {name:WARMUP_NAME, sets:1, reps:'1', mode:'time', timeSeconds:300, restSet:'', restExercise:'', bilateral:false, unit:'kg', warmup:true};
+}
+/* ---------- זוגות (סופר-סט) ----------
+   שני תרגילים סמוכים עם אותו ex.pair מתבצעים לסירוגין: סט מהראשון, סט מהשני,
+   וחוזר חלילה. pairRest (על הראשון בזוג) = שניות מנוחה אחרי כל סבב, 0 = בלי. */
+const PAIR_MOVE_SEC = 10;   // זמן מעבר לתחנה, רק לפני תרגיל על זמן (שהשעון שלו רץ לבד)
+function pairAt(list, i){
+  const e = list && list[i];
+  if(!e || !e.pair) return null;
+  if(list[i+1] && list[i+1].pair===e.pair) return {a:i, b:i+1, partner:i+1};
+  if(list[i-1] && list[i-1].pair===e.pair) return {a:i-1, b:i, partner:i-1};
+  return null;
+}
+function pairRestOf(list, pr){ return clampNum(list[pr.a].pairRest, 0, 0); }
+// מנקה סימוני זוג שנותרו בלי בן זוג סמוך, ומשאיר את המנוחה רק על הראשון
+function normalizePairs(list){
+  for(let i=0;i<list.length;i++){
+    if(!list[i].pair) { delete list[i].pair; delete list[i].pairRest; continue; }
+    if(list[i+1] && list[i+1].pair===list[i].pair){
+      const r = clampNum(list[i].pairRest!=null ? list[i].pairRest : list[i+1].pairRest, 0, 0);
+      list[i].pairRest = r;
+      delete list[i+1].pairRest;
+      i++;
+    }else{ delete list[i].pair; delete list[i].pairRest; }
+  }
+  return list;
+}
+// הזזת תרגיל בעורך: בתוך זוג מחליפים סדר, אחרת הזוג זז כיחידה אחת
+function moveExercise(list, i, dir){
+  const pr = pairAt(list, i);
+  if(pr && pr.partner===i+dir){
+    const r = pairRestOf(list, pr);
+    [list[pr.a],list[pr.b]]=[list[pr.b],list[pr.a]];
+    delete list[pr.b].pairRest; list[pr.a].pairRest = r;
+    return;
+  }
+  const a = pr ? pr.a : i, b = pr ? pr.b : i;
+  const j = dir<0 ? a-1 : b+1;
+  if(j<0 || j>=list.length) return;
+  const nb = pairAt(list, j);
+  const block = list.splice(a, b-a+1);
+  const nLen = nb ? 2 : 1;
+  list.splice(dir<0 ? a-nLen : a+nLen, 0, ...block);
+}
+
+// סידור חד-פעמי של שלושת האימונים לזוגות. מסומן על התוכנית עצמה (pairsV),
+// כך שפירוק זוגות בעורך נשמר ולא "חוזר". שום תרגיל לא נמחק.
+const PAIR_LAYOUTS = {
+  mqt1uzim5t3zfw: [['סקוואט עם משקולות','עליות מתח',30],['לחיצת רגליים','לחיצת חזה עם משקולות',0],['הרמת תאומים','פלאנק',0],['הליכת סרטן','כפיפות בטן crunch',0]],
+  mqt2sb6jh6cv0p: [['לאנג עם משקולות','עליות מתח',30],['פולי עליון','פלאנק צד',0],['חתירה בפולי תחתון אחיזה רחבה','הרמת רגליים תלוי',0]],
+  mqt2xq3u4mius7: [['דדליפט רומני','לחיצת כתפים עם משקולות',30],['עליות מתח','הרחקת כתפים לצד',0],['חתירה בישיבה','כפיפות אלכסוניות',0]]
+};
+const PLANS_BACKUP_KEY = 'workoutAppPlansBeforePairs_v1';
+function applyPairLayouts(plans){
+  let changed = false;
+  const out = plans.map(p=>{
+    const layout = p && PAIR_LAYOUTS[p.id];
+    if(!layout || p.pairsV || !Array.isArray(p.exercises)) return p;
+    changed = true;
+    if(p.exercises.some(e=>e.pair)) return {...p, pairsV:1};   // כבר סודר ידנית
+    const rest = p.exercises.map(e=>({...e}));
+    const paired = [];
+    let head = rest.length;
+    layout.forEach(([n1,n2,r],k)=>{
+      const f = n=>rest.find(e=>!e.pair && (e.name||'').trim()===n);
+      const x=f(n1), y=f(n2);
+      if(!x || !y) return;
+      x.pair = y.pair = 'p'+(k+1); x.pairRest = r;
+      head = Math.min(head, rest.indexOf(x), rest.indexOf(y));
+      paired.push(x,y);
+    });
+    // מה שהיה לפני התרגיל הראשון (ריצה) נשאר בהתחלה, מה שבלי זוג עובר לסוף
+    return {...p, pairsV:1, exercises:[
+      ...rest.slice(0,head).filter(e=>!e.pair), ...paired, ...rest.slice(head).filter(e=>!e.pair)]};
+  });
+  if(!changed) return null;
+  try{ if(!localStorage.getItem(PLANS_BACKUP_KEY)) localStorage.setItem(PLANS_BACKUP_KEY, JSON.stringify(plans)); }catch(e){}
+  return out;
 }
 function planHasWarmup(plan){ return !!(plan && plan.exercises && plan.exercises.some(ex=>ex.warmup)); }
 function exampleWorkout(){
@@ -3041,7 +3140,9 @@ function renderPreviewScreen(){
       ex.bilateral ? `<span class="preview-badge bilateral">⇄ ימין/שמאל</span>` : '',
       prevW ? `<span class="preview-badge weight">${fmtWUfromKg(prevW.w, exUnit(ex))}</span>` : ''
     ].join('');
-    return `<div class="preview-item">
+    const pr = pairAt(p.exercises, i);
+    const pairHead = pr && pr.a===i ? `<div class="pair-label">⇅ זוג, לסירוגין${pairRestOf(p.exercises,pr) ? ` · ${pairRestOf(p.exercises,pr)} שנ' מנוחה אחרי סבב` : ' · בלי מנוחה'}</div>` : '';
+    return `${pairHead}<div class="preview-item${pr ? (pr.a===i?' pair-a':' pair-b') : ''}">
       <div class="preview-num">${i+1}</div>
       ${thumb}
       <div class="preview-info">
@@ -3124,9 +3225,10 @@ function renderHome(){
       const totalSets = p.exercises.reduce((a,e)=>a+(Number(e.sets)||0),0);
       const photo = getBgPhoto(p.id);
       // Estimated time: each set ~45s work + rest time per set, plus transitions
-      const estSecs = p.exercises.reduce((total, ex)=>{
+      const estSecs = p.exercises.reduce((total, ex, i)=>{
         const sets = Number(ex.sets)||0;
-        const restSec = Number(ex.rest)||60;
+        const pr = pairAt(p.exercises, i);
+        const restSec = pr ? pairRestOf(p.exercises, pr)/2 + 8 : (Number(ex.rest)||60);
         const workSec = ex.mode==='time' ? (Number(ex.reps)||30) : 40;
         return total + sets*(workSec + restSec);
       }, 0);
@@ -3225,12 +3327,26 @@ function renderHistory(){
   </div>`;
 }
 
+// החיבור שבין שני כרטיסי תרגיל בעורך: יצירת זוג, או מנוחה/ניתוק של זוג קיים
+function pairConnectorHtml(list, i){
+  if(i>=list.length-1) return '';
+  const pr = pairAt(list, i);
+  if(pr && pr.a===i) return `
+    <div class="pair-link on">
+      <span class="pair-link-t">⇅ זוג לסירוגין</span>
+      <label>מנוחה אחרי סבב <input type="number" inputmode="numeric" min="0" placeholder="0" value="${escapeHtml(list[i].pairRest||0)}" data-bind="ex.pairRest" data-index="${i}" aria-label="מנוחה אחרי סבב בשניות"> שנ'</label>
+      <button type="button" data-action="unpair-ex" data-index="${i}">ניתוק</button>
+    </div>`;
+  if(pr || pairAt(list, i+1) || list[i].warmup || list[i+1].warmup) return '';
+  return `<div class="pair-link"><button type="button" data-action="pair-ex" data-index="${i}">⇅ חיבור לזוג</button></div>`;
+}
+
 function renderEditor(){
   const d = state.editorDraft;
   const exHtml = d.exercises.map((ex,i)=>{
     const adv = state.advOpen.has(i);
     return `
-    <div class="ex-card${ex.warmup?' ex-warmup':''}">
+    <div class="ex-card${ex.warmup?' ex-warmup':''}${pairAt(d.exercises,i)?' in-pair':''}">
       <div class="ex-card-head">
         <div class="ex-num">${i+1}</div>
         <div class="field">
@@ -3314,7 +3430,7 @@ function renderEditor(){
         <button class="icon-btn" data-action="move-down" data-index="${i}" aria-label="הזז למטה" ${i===d.exercises.length-1?'disabled':''}>${icon('down')}</button>
         <button class="icon-btn danger" data-action="remove-ex" data-index="${i}" aria-label="מחיקת תרגיל" style="margin-right:auto">${icon('trash')}</button>
       </div>
-    </div>`;
+    </div>${pairConnectorHtml(d.exercises, i)}`;
   }).join('');
 
   return `<div class="screen screen-editor">
@@ -3538,6 +3654,13 @@ function sessionExStatus(s, i){
   const e = s.plan.exercises[i];
   // במנוחה שבין תרגילים התרגיל הנוכחי כבר הסתיים (או דולג), והבא בתור הוא exIndex+1
   const curDone = s.phase==='restExercise';
+  // בתוך זוג פעיל: בן הזוג הוא "הבא" כל עוד נשארו לו סטים
+  const pr = !curDone && pairAt(s.plan.exercises, s.exIndex);
+  if(pr && i!==s.exIndex){
+    const pUnf = !exFinished(s.plan.exercises[pr.partner]);
+    if(i===pr.partner) return pUnf ? 'next' : (e._skipped ? 'skipped' : 'done');
+    if(i===pr.b+1) return !pUnf ? 'next' : (e._postponed ? 'postponed' : 'pending');
+  }
   if(i < s.exIndex || (i===s.exIndex && curDone)) return e._skipped ? 'skipped' : 'done';
   if(i === s.exIndex) return 'current';
   if(i === s.exIndex+1) return 'next';
@@ -3571,10 +3694,18 @@ function renderSession(){
   const ex = plan.exercises[s.exIndex];
   const nextEx = plan.exercises[s.exIndex+1];
   const isTimed = ex.mode==='time';
+  const pairNow = s.phase!=='restExercise' ? pairAt(plan.exercises, s.exIndex) : null;
+  const pairMate = pairNow ? plan.exercises[pairNow.partner] : null;
+  const pairBadge = !pairMate ? ''
+    : !exFinished(pairMate) ? `<div class="pair-badge">⇅ זוג · אחר כך: <b>${escapeHtml(pairMate.name||'תרגיל')}</b></div>`
+    : (!pairMate._skipped && s.setIndex>=ex.sets) ? `<div class="pair-badge">⇅ סט אחרון בזוג</div>` : '';
 
   const segs = plan.exercises.map((e,i)=>{
     let cls='seg', label=`תרגיל ${i+1}: ${e.name||''}`;
-    if(i<s.exIndex){
+    const st = sessionExStatus(s, i);
+    if(pairNow && i===pairNow.partner && st==='next'){
+      cls+=' pair-wait'; label+=' — בן הזוג, לסירוגין';
+    }else if(i<s.exIndex || (pairNow && i===pairNow.partner)){
       if(e._skipped){ cls+=' skipped'; label+=' — דולג'; }
       else{ cls+=' done'; label+=' — הושלם'; }
     }else if(i===s.exIndex){
@@ -3633,6 +3764,7 @@ function renderSession(){
       <div>
         <div class="ex-title">${escapeHtml(ex.name||'תרגיל')}</div>
         ${sideBadge}
+        ${pairBadge}
         <div class="ex-subtitle">סט <b>${s.setIndex}</b> מתוך <b>${ex.sets}</b> &middot; ${escapeHtml(exTargetLabel(ex))}</div>
         ${exInfoBtn(s.exIndex)}
       </div>
@@ -3670,6 +3802,7 @@ function renderSession(){
       <div>
         <div class="ex-title">${escapeHtml(ex.name||'תרגיל')}</div>
         ${sideBadge2}
+        ${pairBadge}
         <div class="ex-subtitle">סט <b>${s.setIndex}</b> מתוך <b>${ex.sets}</b></div>
         ${exInfoBtn(s.exIndex)}
       </div>
@@ -3693,39 +3826,46 @@ function renderSession(){
     </div>`;
   }else{ // restSet / restExercise
     const isExRest = s.phase==='restExercise';
-    const phaseLabel = isExRest ? 'מנוחה לפני התרגיל הבא' : 'מנוחה בין סטים';
+    const isMove = s.phase==='pairMove';
+    // במנוחת סבב / מעבר בתוך זוג, exIndex כבר מצביע על התחנה שאליה הולכים
+    const pairRest = isMove || (s.phase==='restSet' && pairMate && !exFinished(pairMate));
+    const upEx = isExRest ? nextEx : (pairRest ? ex : null);
+    const upLabel = isExRest ? 'התרגיל הבא' : 'התחנה הבאה';
+    const phaseLabel = isMove ? 'עוברים תחנה' : isExRest ? 'מנוחה לפני התרגיל הבא' : pairRest ? 'מנוחה אחרי סבב' : 'מנוחה בין סטים';
     const phaseClass = isExRest ? 'rest-ex' : 'rest';
     let nextLine='';
-    if(isExRest && nextEx){
+    const upPair = isExRest ? pairAt(plan.exercises, s.exIndex+1) : null;
+    const nextPairLine = upPair ? `<div class="pair-badge">⇅ זוג לסירוגין עם <b>${escapeHtml(plan.exercises[upPair.partner].name||'תרגיל')}</b></div>` : '';
+    if(upEx){
       let nextW = '';
-      if(exUsesWeight(nextEx)){
-        const w = currentWeightFor(nextEx);   // ביחידת התרגיל הבא
-        if(w > 0) nextW = ` &middot; <span class="next-up-weight">${fmtWU(w, exUnit(nextEx))}</span>`;
+      if(exUsesWeight(upEx)){
+        const w = currentWeightFor(upEx);   // ביחידת התרגיל הבא
+        if(w > 0) nextW = ` &middot; <span class="next-up-weight">${fmtWU(w, exUnit(upEx))}</span>`;
       }
-      nextLine = `<div class="next-up next-up-strong">${icon('flag')}<span>התרגיל הבא: <b>${escapeHtml(nextEx.name||'תרגיל')}</b> &middot; ${nextEx.sets} סטים &middot; ${escapeHtml(exTargetLabel(nextEx))}${nextW}</span>${exInfoBtn(s.exIndex+1)}</div>`;
+      nextLine = `<div class="next-up next-up-strong">${icon('flag')}<span>${upLabel}: <b>${escapeHtml(upEx.name||'תרגיל')}</b> &middot; ${isExRest ? nextEx.sets+" סטים" : "סט "+s.setIndex+" מתוך "+ex.sets} &middot; ${escapeHtml(exTargetLabel(upEx))}${nextW}</span>${exInfoBtn(isExRest ? s.exIndex+1 : s.exIndex)}</div>${nextPairLine}`;
     }else if(!isExRest){
       nextLine = `<div class="next-up">התרגיל הנוכחי: <b>${escapeHtml(ex.name||'תרגיל')}</b> &middot; סט הבא ${s.setIndex} מתוך ${ex.sets} &middot; ${escapeHtml(exTargetLabel(ex))}</div>`;
     }
-    const nextImgs = isExRest && nextEx && nextEx._img;
+    const nextImgs = upEx && upEx._img;
     const nextExImage = nextImgs ? `
       <div class="ex-image-wrap next-ex-preview">
         <img class="frame-a" src="${nextImgs.a}" alt="" loading="lazy" onerror="this.style.display='none'">
         <img class="frame-b" src="${nextImgs.b}" alt="" loading="lazy" onerror="this.style.display='none'">
-        <div class="next-ex-label">התרגיל הבא</div>
+        <div class="next-ex-label">${upLabel}</div>
       </div>` : (
         // אין תמונה לתרגיל הבא — מציגים במקומה את איור/הסבר הביצוע
-        isExRest && nextEx && hasVisualAid(nextEx.name)
-          ? `<div class="${noImageWrapClass(nextEx.name,'next-ex-preview')}">
-              ${noImageInnerHtml(nextEx.name)}
-              <div class="next-ex-label">התרגיל הבא</div>
+        upEx && hasVisualAid(upEx.name)
+          ? `<div class="${noImageWrapClass(upEx.name,'next-ex-preview')}">
+              ${noImageInnerHtml(upEx.name)}
+              <div class="next-ex-label">${upLabel}</div>
             </div>`
           : ''
       );
     // טיפ לתרגיל הבא — מוצג בזמן המנוחה שלפניו, לא בזמן ביצוע התרגיל עצמו
-    const nextTip = isExRest && nextEx ? getTip(nextEx._muscles) : null;
+    const nextTip = upEx ? getTip(upEx._muscles) : null;
     const nextTipBlock = nextTip ? `<div class="ex-info-block"><div class="ex-tip">${icon('zap')} ${escapeHtml(nextTip)}</div></div>` : '';
     // כפתור "דלג וחזור בהמשך" — רק במנוחה שלפני תרגיל חדש, וכשיש עוד תרגיל להחליף אתו
-    const canPostponeNext = isExRest && nextEx && (s.exIndex+2 < plan.exercises.length);
+    const canPostponeNext = isExRest && nextEx && (s.exIndex+1+(upPair?2:1) < plan.exercises.length);
     const postponeNextBlock = canPostponeNext ? `
       <button class="btn btn-ghost btn-block rest-postpone-btn${s.restPostponeDone?' confirmed':''}" data-action="${s.restPostponeDone?'undo-postpone-next-ex':'postpone-next-ex'}">
         ${s.restPostponeDone ? icon('undo') : icon('defer')}<span>${s.restPostponeDone ? 'נדחה — לחיצה לביטול' : 'דלג וחזור בהמשך'}</span>
@@ -3748,7 +3888,7 @@ function renderSession(){
       </div>
     </div>
     <div class="session-actions">
-      <button class="btn btn-rest btn-block btn-lg" data-action="skip-rest">${icon('skip')}<span>דילוג על המנוחה</span></button>
+      <button class="btn btn-rest btn-block btn-lg" data-action="skip-rest">${icon('skip')}<span>${isMove?'אני מוכן, מתחילים':'דילוג על המנוחה'}</span></button>
       ${postponeNextBlock}
     </div>`;
   }
@@ -3852,7 +3992,7 @@ function startSession(plan){
     const imgData = findExerciseImage(e.name);
     const dbEntry = findExerciseEntry(e.name);
     const muscles = dbEntry ? dbEntry.m : [];
-    return {...e, _img: imgData, _muscles: muscles, _equip: e.warmup ? 'body only' : (dbEntry ? dbEntry.e : 'unknown')};
+    return {...e, _img: imgData, _muscles: muscles, _done:0, _equip: e.warmup ? 'body only' : (dbEntry ? dbEntry.e : 'unknown')};
   });
   state.session = {
     plan: {...plan, exercises},
@@ -3900,6 +4040,7 @@ function enterActivePhase(){
   const s = state.session;
   const ex = currentExercise();
   s.phase = 'active';
+  s.activeSince = Date.now();
   if(ex) ex._postponed = false;   // התרגיל חזר להיות פעיל — מסירים סימון דחייה
   // For bilateral exercises, always start new set on right side
   if(ex.bilateral && s.sidePhase === null){
@@ -3943,6 +4084,9 @@ function finishSet(){
     saveWeight(ex.name, toKg(s.sessionWeights[wkey], exUnit(ex)));
   }
 
+  ex._done = s.setIndex;
+  if(advancePair(false)) return;
+
   if(s.setIndex < ex.sets){
     s.setIndex++;
     startRest('restSet', getRestSet(ex,plan));
@@ -3954,6 +4098,40 @@ function finishSet(){
     }
   }
 }
+function exFinished(e){ return !!e._skipped || (e._done||0) >= (Number(e.sets)||1); }
+// מעבר לתחנה idx בתוך זוג, אחרי restSec שניות מנוחה (0 = ישר)
+function goToStation(idx, restSec){
+  const s = state.session;
+  const e = s.plan.exercises[idx];
+  s.exIndex = idx;
+  s.setIndex = (e._done||0) + 1;
+  s.sidePhase = null;
+  if(restSec > 0) startRest('restSet', restSec);
+  else if(e.mode==='time') startRest('pairMove', PAIR_MOVE_SEC);
+  else { s.endTime = null; enterActivePhase(); }
+}
+// קובע מה בא אחרי סט (או דילוג) בתרגיל ששייך לזוג. מחזיר false אם אין זוג.
+function advancePair(skipped){
+  const s = state.session, plan = s.plan, list = plan.exercises;
+  const pr = pairAt(list, s.exIndex);
+  if(!pr) return false;
+  const cur = list[s.exIndex], mate = list[pr.partner];
+  const curFin = exFinished(cur), mateFin = exFinished(mate);
+  if(curFin && mateFin){
+    s.exIndex = pr.b;    // הזוג הושלם — ממשיכים אחרי השני
+    if(pr.b < list.length-1) startRest('restExercise', getRestExercise(list[pr.b], plan));
+    else finishWorkout();
+  }else if(mateFin){
+    goToStation(s.exIndex, getRestSet(cur, plan));      // נשאר תרגיל יחיד — מנוחה רגילה
+  }else if((mate._done||0) < (cur._done||0) || (skipped && pr.partner===pr.b)){
+    goToStation(pr.partner, 0);                         // אמצע סבב — ישר לתחנה השנייה
+  }else if(skipped){
+    goToStation(pr.partner, getRestSet(mate, plan));
+  }else{
+    goToStation(curFin ? pr.partner : pr.a, pairRestOf(list, pr));   // סוף סבב
+  }
+  return true;
+}
 function skipExercise(){
   const s = state.session;
   clearInterval(s.timerId);
@@ -3961,6 +4139,7 @@ function skipExercise(){
   const cur = currentExercise();
   if(cur) cur._skipped = true;   // סימון לצורך הצגה אדומה בפס ההתקדמות
   const plan = s.plan;
+  if(advancePair(true)) return;
   if(s.exIndex < plan.exercises.length-1){
     startRest('restExercise', getRestExercise(currentExercise(),plan));
   }else{
@@ -3977,11 +4156,14 @@ function postponeNextExercise(){
   const plan = s.plan;
   const list = plan.exercises;
   const nextIdx = s.exIndex + 1;
-  // צריך תרגיל נוסף אחרי הבא כדי שיהיה הגיוני לדחות אותו קדימה
-  if(nextIdx + 1 >= list.length) return;
-  const [nx] = list.splice(nextIdx, 1);   // מוציאים את התרגיל הבא
-  nx._postponed = true;                    // סימון "יבוצע בהמשך"
-  list.splice(nextIdx + 1, 0, nx);         // מכניסים אותו מיד אחרי מי שהיה אחריו
+  // זוג נדחה כיחידה אחת. צריך עוד תרגיל אחריו כדי שיהיה הגיוני לדחות
+  const len = pairAt(list, nextIdx) ? 2 : 1;
+  if(nextIdx + len >= list.length) return;
+  const jump = pairAt(list, nextIdx+len) ? 2 : 1;
+  const block = list.splice(nextIdx, len);
+  block.forEach(e=>{ e._postponed = true; });   // סימון "יבוצע בהמשך"
+  list.splice(nextIdx + jump, 0, ...block);
+  s.postponeMove = {len, jump};
   s.restPostponeDone = true;               // מחווה: מסמנים שהבקשה התקבלה
   render();
 }
@@ -3994,10 +4176,11 @@ function undoPostponeNextExercise(){
   const plan = s.plan;
   const list = plan.exercises;
   const nextIdx = s.exIndex + 1;
-  if(nextIdx + 1 >= list.length) return;
-  const [nx] = list.splice(nextIdx+1, 1);  // מוציאים את התרגיל שסומן כנדחה
-  nx._postponed = false;                    // מבטלים את סימון הדחייה
-  list.splice(nextIdx, 0, nx);              // מחזירים אותו למקומו המקורי
+  const mv = s.postponeMove;
+  if(!mv) return;
+  const block = list.splice(nextIdx + mv.jump, mv.len);  // מוציאים את מה שנדחה
+  block.forEach(e=>{ e._postponed = false; });
+  list.splice(nextIdx, 0, ...block);                      // ומחזירים למקום המקורי
   s.restPostponeDone = false;
   render();
 }
@@ -4302,8 +4485,10 @@ document.body.addEventListener('click', async (e)=>{
         restExercise: ex.restExercise===''||ex.restExercise==null ? '' : clampNum(ex.restExercise,0,0),
         bilateral: !!ex.bilateral,
         unit: ex.unit==='lbs' ? 'lbs' : 'kg',
-        ...(ex.warmup ? {warmup:true} : {})
+        ...(ex.warmup ? {warmup:true} : {}),
+        ...(ex.pair ? {pair:ex.pair, pairRest:ex.pairRest} : {})
       })).filter(ex=>ex.name);
+      normalizePairs(d.exercises);
       const idx = state.plans.findIndex(p=>p.id===d.id);
       if(idx>=0) state.plans[idx]=d; else state.plans.push(d);
       await savePlans(state.plans);
@@ -4361,6 +4546,20 @@ document.body.addEventListener('click', async (e)=>{
         const g = document.getElementById('pk-grid'); if(g) g.scrollTop = 0;
       }
       break;
+    case 'pair-ex': {
+      const arr = state.editorDraft.exercises;
+      if(!arr[index] || !arr[index+1]) break;
+      arr[index].pair = arr[index+1].pair = uid();
+      arr[index].pairRest = 0;
+      render();
+      break;
+    }
+    case 'unpair-ex': {
+      const arr = state.editorDraft.exercises;
+      [arr[index],arr[index+1]].forEach(e=>{ if(e){ delete e.pair; delete e.pairRest; } });
+      render();
+      break;
+    }
     case 'toggle-bilateral':
       state.editorDraft.exercises[index].bilateral = !state.editorDraft.exercises[index].bilateral;
       render();
@@ -4374,20 +4573,19 @@ document.body.addEventListener('click', async (e)=>{
       break;
     case 'remove-ex':
       state.editorDraft.exercises.splice(index,1);
+      normalizePairs(state.editorDraft.exercises);
       state.advOpen.delete(index);
       render();
       break;
     case 'move-up':
       if(index>0){
-        const arr=state.editorDraft.exercises;
-        [arr[index-1],arr[index]]=[arr[index],arr[index-1]];
+        moveExercise(state.editorDraft.exercises, index, -1);
         render();
       }
       break;
     case 'move-down':
       if(index < state.editorDraft.exercises.length-1){
-        const arr=state.editorDraft.exercises;
-        [arr[index+1],arr[index]]=[arr[index],arr[index+1]];
+        moveExercise(state.editorDraft.exercises, index, 1);
         render();
       }
       break;
@@ -4416,6 +4614,8 @@ document.body.addEventListener('click', async (e)=>{
 
     // session
     case 'finish-set':
+      // הגנה מלחיצה כפולה: במעבר ישיר בין תחנות הכפתור נשאר באותו מקום
+      if(state.session && Date.now() - (state.session.activeSince||0) < 600) break;
       finishSet();
       break;
     case 'postpone-next-ex':
@@ -4564,6 +4764,8 @@ async function init(){
   ensureHistoryIds();
   // רינדור מיידי מהעותק המקומי — בלי לחכות לרשת
   state.plans = loadLocalPlans();
+  const arranged = applyPairLayouts(state.plans);
+  if(arranged) savePlans(arranged), state.plans = arranged;
   render();
   setupRadio();
   setupCornerMenu();
