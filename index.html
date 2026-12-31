@@ -2406,38 +2406,80 @@ function moveExercise(list, i, dir){
 
 // סידור חד-פעמי של שלושת האימונים לזוגות. מסומן על התוכנית עצמה (pairsV),
 // כך שפירוק זוגות בעורך נשמר ולא "חוזר". שום תרגיל לא נמחק.
-const PAIR_LAYOUTS = {
-  mqt1uzim5t3zfw: [['סקוואט עם משקולות','עליות מתח',30],['לחיצת רגליים','לחיצת חזה עם משקולות',0],['הרמת תאומים','פלאנק',0],['הליכת סרטן','כפיפות בטן crunch',0]],
-  mqt2sb6jh6cv0p: [['לאנג עם משקולות','עליות מתח',30],['פולי עליון','פלאנק צד',0],['חתירה בפולי תחתון אחיזה רחבה','הרמת רגליים תלוי',0]],
-  mqt2xq3u4mius7: [['דדליפט רומני','לחיצת כתפים עם משקולות',30],['עליות מתח','הרחקת כתפים לצד',0],['חתירה בישיבה','כפיפות אלכסוניות',0]]
-};
+// הזיהוי לפי מילות מפתח, כדי ששינוי קטן בשם התרגיל לא ימנע את החיבור.
+const PAIRS_V = 2;
+const PAIR_LAYOUTS = [
+  {id:'mqt1uzim5t3zfw', num:1, pairs:[[/סקוואט/,/מתח/,30],[/(לחיצת|דחיקת) רגל|לג פרס/,/חזה/,0],[/תאומים|עקבים/,/פלאנק/,0],[/סרטן/,/כפיפ.*בטן|crunch/i,0]]},
+  {id:'mqt2sb6jh6cv0p', num:2, pairs:[[/לאנג|מכרע/,/מתח/,30],[/פולי עליון/,/פלאנק/,0],[/חתירה/,/הרמת (רגל|ברכ)/,0]]},
+  {id:'mqt2xq3u4mius7', num:3, pairs:[[/דדליפט|מתים/,/לחיצת כתפ/,30],[/מתח/,/הרחק/,0],[/חתירה/,/אלכסונ/,0]]}
+];
 const PLANS_BACKUP_KEY = 'workoutAppPlansBeforePairs_v1';
+function layoutFor(p){
+  const byId = PAIR_LAYOUTS.find(l=>l.id===p.id);
+  if(byId) return byId;
+  const m = /אימון\s*(\d+)/.exec(p.name||'');
+  return (m && PAIR_LAYOUTS.find(l=>l.num===Number(m[1]))) || null;
+}
+// מחזיר רשימת תרגילים מסודרת לפי הזוגות שנמצאו: [[תרגיל, תרגיל, מנוחה], ...]
+function arrangeExercises(list, found){
+  if(!found.length) return list;
+  const paired = [];
+  let head = list.length;
+  found.forEach(([x,y,r],k)=>{
+    x.pair = y.pair = 'p'+(k+1); x.pairRest = r;
+    head = Math.min(head, list.indexOf(x), list.indexOf(y));
+    paired.push(x,y);
+  });
+  // מה שהיה לפני התרגיל הראשון (ריצה) נשאר בהתחלה, מה שבלי זוג עובר לסוף
+  return [...list.slice(0,head).filter(e=>!e.pair), ...paired, ...list.slice(head).filter(e=>!e.pair)];
+}
+function findLayoutPairs(list, layout){
+  const used = new Set(), found = [];
+  layout.pairs.forEach(([r1,r2,rest])=>{
+    const f = (re,not)=>list.find(e=>e!==not && !used.has(e) && !e.warmup && re.test(e.name||''));
+    const x=f(r1), y=f(r2,x);
+    if(x && y){ used.add(x); used.add(y); found.push([x,y,rest]); }
+  });
+  return found;
+}
 function applyPairLayouts(plans){
   let changed = false;
   const out = plans.map(p=>{
-    const layout = p && PAIR_LAYOUTS[p.id];
-    if(!layout || p.pairsV || !Array.isArray(p.exercises)) return p;
+    if(!p || (p.pairsV||0)>=PAIRS_V || !Array.isArray(p.exercises)) return p;
+    const layout = layoutFor(p);
+    if(!layout) return p;
+    const list = p.exercises.map(e=>({...e}));
+    const has = list.some(e=>e.pair);
+    const found = has ? [] : findLayoutPairs(list, layout);
+    if(!has && found.length<2) return p;   // לא האימון המוכר — לא נוגעים
     changed = true;
-    if(p.exercises.some(e=>e.pair)) return {...p, pairsV:1};   // כבר סודר ידנית
-    const rest = p.exercises.map(e=>({...e}));
-    const paired = [];
-    let head = rest.length;
-    layout.forEach(([n1,n2,r],k)=>{
-      const f = n=>rest.find(e=>!e.pair && (e.name||'').trim()===n);
-      const x=f(n1), y=f(n2);
-      if(!x || !y) return;
-      x.pair = y.pair = 'p'+(k+1); x.pairRest = r;
-      head = Math.min(head, rest.indexOf(x), rest.indexOf(y));
-      paired.push(x,y);
-    });
-    // מה שהיה לפני התרגיל הראשון (ריצה) נשאר בהתחלה, מה שבלי זוג עובר לסוף
-    return {...p, pairsV:1, exercises:[
-      ...rest.slice(0,head).filter(e=>!e.pair), ...paired, ...rest.slice(head).filter(e=>!e.pair)]};
+    return {...p, pairsV:PAIRS_V, exercises:arrangeExercises(list, found)};
   });
   if(!changed) return null;
   try{ if(!localStorage.getItem(PLANS_BACKUP_KEY)) localStorage.setItem(PLANS_BACKUP_KEY, JSON.stringify(plans)); }catch(e){}
   return out;
 }
+// סידור לפי בקשה (כפתור בתצוגה המקדימה), לכל תוכנית: זוגות מאזורי גוף שונים
+const BODY_REGION = {chest:'push',shoulders:'push',triceps:'push',lats:'pull','middle back':'pull',biceps:'pull',traps:'pull',forearms:'pull',
+  quadriceps:'legs',hamstrings:'legs',glutes:'legs',calves:'legs',adductors:'legs',abductors:'legs',abdominals:'core','lower back':'core'};
+function autoPairPlan(p){
+  const list = p.exercises.map(e=>({...e}));
+  const layout = layoutFor(p);
+  let found = layout ? findLayoutPairs(list, layout) : [];
+  if(found.length<2){
+    found = [];
+    const region = e=>{ const d=findExerciseEntry(e.name); return (d && d.m && BODY_REGION[d.m[0]]) || 'other'; };
+    const open = list.filter(e=>!isCardioLike(e));
+    while(open.length>1){
+      const x = open.shift();
+      const k = open.findIndex(e=>region(e)!==region(x));
+      if(k<0) continue;
+      found.push([x, open.splice(k,1)[0], 0]);
+    }
+  }
+  return {...p, pairsV:PAIRS_V, exercises:arrangeExercises(list, found)};
+}
+function isCardioLike(e){ return !!e.warmup || (e.mode==='time' && getTimeSeconds(e)>=180); }
 function planHasWarmup(plan){ return !!(plan && plan.exercises && plan.exercises.some(ex=>ex.warmup)); }
 function exampleWorkout(){
   return {
@@ -3166,6 +3208,8 @@ function renderPreviewScreen(){
       <span>מנוחה בין סטים: <b>${p.defaultRestSet}</b> שנ'</span>
       ${p._random ? `<span>משך משוער: <b>${estMinutesLabel(estimatePlanSec(p))}</b></span>` : ''}
     </div>
+    ${!p._random && !p.exercises.some(e=>e.pair) && p.exercises.filter(e=>!isCardioLike(e)).length>1
+      ? `<button class="btn btn-ghost btn-block" data-action="auto-pair" style="margin-bottom:10px">⇅ <span>סידור לזוגות, בלי מנוחה בין סטים</span></button>` : ''}
     <div class="preview-list">${items}</div>
     ${p._random ? `<button class="btn btn-ghost btn-block" data-action="reroll-cali" style="margin-bottom:10px">${icon('defer')}<span>הגרלה מחדש</span></button>` : ''}
     <button class="btn btn-primary btn-block btn-lg" data-action="begin-session">${icon('play')}<span>התחלת אימון</span></button>
@@ -4432,6 +4476,16 @@ document.body.addEventListener('click', async (e)=>{
         };
         render();
       }
+      break;
+    }
+    case 'auto-pair': {
+      const cur = state.previewPlan;
+      if(!cur) break;
+      const next = autoPairPlan(cur);
+      state.previewPlan = next;
+      state.plans = state.plans.map(p=>p.id===next.id ? next : p);
+      await savePlans(state.plans);
+      render();
       break;
     }
     case 'preview-back':
