@@ -2234,15 +2234,33 @@ function weightKey(name){ return (name||'').trim().toLowerCase(); }
 function loadWeights(){
   try{
     const raw = localStorage.getItem(WEIGHTS_KEY);
-    if(raw){ const d = JSON.parse(raw); if(d && typeof d==='object' && !Array.isArray(d)) return d; }
+    if(raw){ const d = JSON.parse(raw); if(d && typeof d==='object' && !Array.isArray(d)) return lbsToTens(d); }
   }catch(e){}
   return {};
+}
+/* משקלים ישנים בליברות נרשמו לפי מספר הפלטה (8 = 80 ליברות) — מומרים כאן לעשרות.
+   רשומה שכבר נשמרה בשיטה החדשה מסומנת ב-x שזהה ל-d, ולכן לעולם לא מומרת פעמיים
+   (גרסה ישנה ממכשיר אחר מעדכנת רק את d, והסימון מתבטל מעצמו).
+   ערך שהוזן בליברות מזוהה כי הוא כפולה מדויקת של חצי ליברה; ערכים שהוזנו בק"ג לא נוגעים בהם.
+   מעל 30 ליברות — נרשם מלכתחילה כמשקל מלא, נשאר כמו שהוא. */
+const LBS_PLATE_MAX = 30;
+function lbsToTens(map){
+  for(const k in map){
+    const e = map[k];
+    if(!e || typeof e.w!=='number' || (e.x && e.x===e.d)) continue;
+    const half = e.w / 0.45359237 * 2;
+    if(half > 0 && half <= LBS_PLATE_MAX*2 + 1e-6 && Math.abs(half - Math.round(half)) < 1e-6) e.w *= 10;
+    e.d = e.d || new Date(0).toISOString();
+    e.x = e.d;
+  }
+  return map;
 }
 function saveWeight(name, w){
   const key = weightKey(name);
   if(!key) return;
   const all = loadWeights();
-  const entry = { w: w, d: new Date().toISOString() };
+  const now = new Date().toISOString();
+  const entry = { w: w, d: now, x: now };
   all[key] = entry;
   try{ localStorage.setItem(WEIGHTS_KEY, JSON.stringify(all)); }catch(e){}
   if(fbUser && fbDb){
@@ -2261,13 +2279,19 @@ function fmtKg(w){
    וכשהיחידה ליברות מוצג גם התרגום לק"ג בסוגריים. */
 const KG_PER_LB = 0.45359237;
 const LB_PER_KG = 1 / KG_PER_LB;
-const UNIT_STEP = { kg:0.5, lbs:1 };   // גודל צעד לכפתורי ± בכל יחידה (ליברות: יחידה שלמה)
+const UNIT_STEP = { kg:0.5, lbs:10 };   // גודל צעד לכפתורי ± בכל יחידה (ליברות: עשרות)
 function toKg(v,u){ return (u==='lbs') ? v*KG_PER_LB : v; }
 function fromKg(kg,u){ return (u==='lbs') ? kg*LB_PER_KG : kg; }
 function unitLabel(u){ return u==='lbs' ? 'lbs' : 'ק"ג'; }
 function stepFor(u){ return UNIT_STEP[u] || 0.5; }
 function exUnit(ex){ return (ex && ex.unit==='lbs') ? 'lbs' : 'kg'; }
 function roundToStep(v,step){ return Math.round(v/step)*step; }
+// צעד ±: בליברות קופץ לעשרת הבאה/הקודמת (85 → 90 / 80)
+function stepWeight(cur, dir, u){
+  const step = stepFor(u);
+  if(u!=='lbs') return Math.max(0, roundToStep(cur + dir*step, step));
+  return Math.max(0, dir>0 ? (Math.floor(cur/step + 1e-6)+1)*step : (Math.ceil(cur/step - 1e-6)-1)*step);
+}
 // v ביחידה נתונה → מחרוזת תצוגה (+ תרגום לק"ג בסוגריים אם ליברות)
 function fmtWU(v,u){
   if(u==='lbs') return `${fmtKg(v)} lbs (${fmtKg(v*KG_PER_LB)} ק"ג)`;
@@ -3864,7 +3888,7 @@ function currentWeightFor(ex){
   const key = weightKey(ex.name);
   if(s.sessionWeights[key] != null) return s.sessionWeights[key];
   const prev = s.prevWeights[key];   // מאוחסן בק"ג
-  if(prev) return roundToStep(fromKg(prev.w, u), stepFor(u));
+  if(prev) return roundToStep(fromKg(prev.w, u), u==='lbs' ? 1 : stepFor(u));
   return 0;
 }
 function getRestSet(ex,plan){ return (ex.restSet!==''&&ex.restSet!=null) ? clampNum(ex.restSet,0,0) : clampNum(plan.defaultRestSet,60,0); }
@@ -4422,8 +4446,7 @@ document.body.addEventListener('click', async (e)=>{
       const ex = currentExercise();
       const key = weightKey(ex.name);
       const cur = currentWeightFor(ex);              // ביחידת התרגיל
-      const step = stepFor(exUnit(ex));
-      let next = Math.max(0, roundToStep(cur + parseFloat(t.dataset.delta), step));
+      let next = stepWeight(cur, parseFloat(t.dataset.delta)>0 ? 1 : -1, exUnit(ex));
       next = Math.round(next*100)/100;               // ניקוי רעש נקודה צפה
       s.sessionWeights[key] = next;
       // עדכון ממוקד בלי רינדור מלא — שהתמונה לא תהבהב
