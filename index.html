@@ -860,7 +860,7 @@
   .next-up-strong svg{width:16px; height:16px; flex-shrink:0; margin-top:2px; color:var(--accent-rest-ex);}
   .next-up-strong b{color:var(--accent-rest-ex);}
 
-  .ring-wrap{position:relative; width:248px; height:248px; margin:6px 0;}
+  .ring-wrap{position:relative; width:248px; height:248px; margin:6px 0; container-type:size;}
   .ring-wrap svg{width:100%; height:100%; transform:rotate(-90deg);}
   .ring-track{fill:none; stroke:rgba(var(--glass-rgb),0.08); stroke-width:10;}
   .ring-progress{fill:none; stroke-width:10; stroke-linecap:round; transition:stroke-dashoffset 1s linear, stroke .3s ease;}
@@ -1132,7 +1132,16 @@
   .ex-media-row--timed .ex-image-wrap{max-height:190px;}
   .ex-media-row--timed .ex-body-svg{width:72px;}
 
+  /* טקסט הטיימר מתכווץ יחד עם הטבעת, כדי שלא יחרוג ממנה */
+  .ring-time{font-size:min(58px, 20cqmin);}
+  .ring-phase{font-size:min(12px, 7.2cqmin); letter-spacing:.03em; max-width:64cqmin; text-align:center; line-height:1.25;}
+  /* שם אימון ארוך: שורה אחת, בלי להיכנס מתחת לכפתור התפריט */
+  .screen-session .pair-badge{margin:4px auto 0; padding:2px 12px;}
+  .session-head .plan-name{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-inline:48px;}
+
   /* ---------- זוגות (סופר-סט) ---------- */
+  .pair-inline{display:block; font-size:13px; font-weight:500; color:var(--accent-rest);}
+  .next-up .pair-inline b{color:var(--accent-rest);}
   .pair-badge{display:inline-block; margin:6px auto 2px; padding:4px 12px; border-radius:999px; font-size:13px; line-height:1.4; color:var(--accent-rest); border:1px solid currentColor;}
   .pair-badge b{color:var(--text);}
   .segments .seg.pair-wait{background:var(--accent); opacity:.45;}
@@ -2409,16 +2418,13 @@ function moveExercise(list, i, dir){
 // הזיהוי לפי מילות מפתח, כדי ששינוי קטן בשם התרגיל לא ימנע את החיבור.
 const PAIRS_V = 2;
 const PAIR_LAYOUTS = [
-  {id:'mqt1uzim5t3zfw', num:1, pairs:[[/סקוואט/,/מתח/,30],[/(לחיצת|דחיקת) רגל|לג פרס/,/חזה/,0],[/תאומים|עקבים/,/פלאנק/,0],[/סרטן/,/כפיפ.*בטן|crunch/i,0]]},
-  {id:'mqt2sb6jh6cv0p', num:2, pairs:[[/לאנג|מכרע/,/מתח/,30],[/פולי עליון/,/פלאנק/,0],[/חתירה/,/הרמת (רגל|ברכ)/,0]]},
-  {id:'mqt2xq3u4mius7', num:3, pairs:[[/דדליפט|מתים/,/לחיצת כתפ/,30],[/מתח/,/הרחק/,0],[/חתירה/,/אלכסונ/,0]]}
+  {id:'mqt1uzim5t3zfw', pairs:[[/סקוואט/,/מתח/,30],[/(לחיצת|דחיקת) רגל|לג פרס/,/חזה/,0],[/תאומים|עקבים/,/פלאנק/,0],[/סרטן/,/כפיפ.*בטן|crunch/i,0]]},
+  {id:'mqt2sb6jh6cv0p', pairs:[[/לאנג|מכרע/,/מתח/,30],[/פולי עליון/,/פלאנק/,0],[/חתירה/,/הרמת (רגל|ברכ)/,0]]},
+  {id:'mqt2xq3u4mius7', pairs:[[/דדליפט|מתים/,/לחיצת כתפ/,30],[/מתח/,/הרחק/,0],[/חתירה/,/אלכסונ/,0]]}
 ];
 const PLANS_BACKUP_KEY = 'workoutAppPlansBeforePairs_v1';
 function layoutFor(p){
-  const byId = PAIR_LAYOUTS.find(l=>l.id===p.id);
-  if(byId) return byId;
-  const m = /אימון\s*(\d+)/.exec(p.name||'');
-  return (m && PAIR_LAYOUTS.find(l=>l.num===Number(m[1]))) || null;
+  return PAIR_LAYOUTS.find(l=>l.id===p.id) || null;
 }
 // מחזיר רשימת תרגילים מסודרת לפי הזוגות שנמצאו: [[תרגיל, תרגיל, מנוחה], ...]
 function arrangeExercises(list, found){
@@ -2453,7 +2459,7 @@ function applyPairLayouts(plans){
     const found = has ? [] : findLayoutPairs(list, layout);
     if(!has && found.length<2) return p;   // לא האימון המוכר — לא נוגעים
     changed = true;
-    return {...p, pairsV:PAIRS_V, exercises:arrangeExercises(list, found)};
+    return {...p, pairsV:PAIRS_V, soloOrder:has ? soloOrderOf(p) : exNames(p.exercises), exercises:arrangeExercises(list, found)};
   });
   if(!changed) return null;
   try{ if(!localStorage.getItem(PLANS_BACKUP_KEY)) localStorage.setItem(PLANS_BACKUP_KEY, JSON.stringify(plans)); }catch(e){}
@@ -2465,10 +2471,16 @@ const BODY_REGION = {chest:'push',shoulders:'push',triceps:'push',lats:'pull','m
 function autoPairPlan(p){
   const list = p.exercises.map(e=>({...e}));
   const layout = layoutFor(p);
-  let found = layout ? findLayoutPairs(list, layout) : [];
-  if(found.length<2){
+  // קודם הזוגות שהיו לפני הפירוק, אם היו
+  const used = new Set();
+  const take = n=>{ const e=list.find(x=>!used.has(x) && (x.name||'').trim()===n); if(e) used.add(e); return e; };
+  let found = [];
+  (p.pairMemo||[]).forEach(m=>{ const x=take(m.a), y=take(m.b); if(x && y) found.push([x,y,m.r||0]); });
+  const fromMemo = found.length>0;
+  if(!fromMemo && layout) found = findLayoutPairs(list, layout);
+  if(!fromMemo && found.length<2){
     found = [];
-    const region = e=>{ const d=findExerciseEntry(e.name); return (d && d.m && BODY_REGION[d.m[0]]) || 'other'; };
+    const region = e=>{ if(/הפוך|פייס ?פול|כתף אחורית/.test(e.name||'')) return 'pull'; const d=findExerciseEntry(e.name); return (d && d.m && BODY_REGION[d.m[0]]) || 'other'; };
     const open = list.filter(e=>!isCardioLike(e));
     while(open.length>1){
       const x = open.shift();
@@ -2477,7 +2489,41 @@ function autoPairPlan(p){
       found.push([x, open.splice(k,1)[0], 0]);
     }
   }
-  return {...p, pairsV:PAIRS_V, exercises:arrangeExercises(list, found)};
+  return {...p, pairsV:PAIRS_V, soloOrder:exNames(p.exercises), exercises:arrangeExercises(list, found)};
+}
+// הסדר המקורי של שלושת האימונים, לתוכניות שסודרו לפני שהתחלנו לשמור soloOrder
+const SOLO_ORDER_FALLBACK = {"mqt1uzim5t3zfw": ["ריצה", "סקוואט עם משקולות", "לחיצת רגליים", "לחיצת חזה עם משקולות", "הרמת תאומים", "הליכת סרטן", "פלאנק", "כפיפות בטן crunch", "עליות מתח"], "mqt2sb6jh6cv0p": ["ריצה", "לאנג עם משקולות", "פולי עליון", "חתירה בפולי תחתון אחיזה רחבה", "כפיפת מרפק פטיש", "פלאנק צד", "הרמת רגליים תלוי", "עליות מתח"], "mqt2xq3u4mius7": ["ריצה", "דדליפט רומני", "סופרמן", "חתירה בישיבה", "לחיצת כתפים עם משקולות", "הרחקת כתפים לצד", "כפיפות אלכסוניות", "עליות מתח"]};
+const exNames = list=>list.map(e=>(e.name||'').trim());
+function soloOrderOf(p){
+  if(Array.isArray(p.soloOrder)) return p.soloOrder;
+  try{
+    const old = (JSON.parse(localStorage.getItem(PLANS_BACKUP_KEY))||[]).find(o=>o && o.id===p.id);
+    if(old && !old.exercises.some(e=>e.pair)) return exNames(old.exercises);
+  }catch(e){}
+  return (p.pairsV && SOLO_ORDER_FALLBACK[p.id]) || null;
+}
+// פירוק: מחזיר לתרגילים בודדים בסדר המקורי. הזוגות נשמרים בצד (pairMemo)
+// כדי שאפשר יהיה לחזור אליהם. אובייקטים ולא מערך מקונן — Firestore לא תומך בזה.
+function unpairPlan(p){
+  const pairMemo = [];
+  p.exercises.forEach((e,i)=>{
+    const pr = pairAt(p.exercises, i);
+    if(pr && pr.a===i) pairMemo.push({a:(e.name||'').trim(), b:(p.exercises[pr.b].name||'').trim(), r:pairRestOf(p.exercises, pr)});
+  });
+  let list = p.exercises.map(e=>{ const c={...e}; delete c.pair; delete c.pairRest; return c; });
+  const order = soloOrderOf(p);
+  if(order){
+    // תרגיל שנוסף אחרי הסידור נשאר צמוד לתרגיל שלפניו
+    let prev = -1;
+    const keyed = list.map((e,i)=>{
+      const k = order.indexOf((e.name||'').trim());
+      if(k>=0) prev = k;
+      return {e, i, k: k>=0 ? k : prev+0.5};
+    });
+    list = keyed.sort((x,y)=>x.k-y.k || x.i-y.i).map(x=>x.e);
+  }
+  // תוכנית שסודרה בכפתור הראשון (לפני soloOrder): לא זוכרים את הזוגות, כדי שהסידור הבא יחושב מחדש
+  return {...p, pairsV:PAIRS_V, pairMemo: order ? pairMemo : [], exercises:list};
 }
 function isCardioLike(e){ return !!e.warmup || (e.mode==='time' && getTimeSeconds(e)>=180); }
 function planHasWarmup(plan){ return !!(plan && plan.exercises && plan.exercises.some(ex=>ex.warmup)); }
@@ -3128,8 +3174,14 @@ function fitSessionScreen(){
   const targets = [];
   const media = screenEl.querySelector('.ex-media-row .ex-image-wrap');
   const ring = screenEl.querySelector('.ring-wrap');
-  if(ring) targets.push({el:ring, min:168, square:true});
+  if(ring) targets.push({el:ring, min:144, square:true});
   if(media) targets.push({el:media, min:110, square:false});
+  const nextImg = screenEl.querySelector('.next-ex-preview');
+  if(nextImg) targets.push({el:nextImg, min:84, square:false});
+  const doneBtn = screenEl.querySelector('.btn-finish-set');
+  if(doneBtn) targets.push({el:doneBtn, min:92, square:true});
+  const tipEl = screenEl.querySelector('.ex-info-block');
+  if(tipEl) tipEl.style.display = '';
   if(!targets.length) return;
   // הרשימה הנפתחת מרחפת מעל התוכן — לא מודדים אותה כחלק מהגלישה
   const exList = screenEl.querySelector('.ex-list-panel');
@@ -3139,7 +3191,7 @@ function fitSessionScreen(){
   screenEl.style.overflowY = '';
   // כיווץ הדרגתי בצעדים קטנים. חשוב: כיווץ בבת אחת בגודל כל הגלישה
   // היה מקטין את האיור הרבה מעבר לנדרש והופך אותו לבלתי קריא.
-  for(let i=0;i<16;i++){
+  for(let i=0;i<28;i++){
     const overflow = screenEl.scrollHeight - screenEl.clientHeight;
     if(overflow<=1) break;
     let shrunk = false;
@@ -3153,7 +3205,10 @@ function fitSessionScreen(){
       shrunk = true;
       break;
     }
-    if(!shrunk) break;
+    if(!shrunk){
+      if(tipEl && tipEl.style.display!=='none'){ tipEl.style.display='none'; continue; }   // אין מקום — מוותרים על הטיפ
+      break;
+    }
   }
   // רשת ביטחון: אם גם אחרי הכיווץ התוכן לא נכנס — עדיף לאפשר גלילה
   // מאשר לחתוך כפתורים או את האיור.
@@ -3169,6 +3224,7 @@ function renderPreviewScreen(){
   const weights = loadWeights();
   const totalSets = p.exercises.reduce((sum,ex)=> sum + (Number(ex.sets)||1) * (ex.bilateral?2:1), 0);
 
+  const hasPairs = p.exercises.some((e,i)=>pairAt(p.exercises,i));
   const items = p.exercises.map((ex,i)=>{
     const imgData = findExerciseImage(ex.name);
     const thumb = imgData
@@ -3208,8 +3264,11 @@ function renderPreviewScreen(){
       <span>מנוחה בין סטים: <b>${p.defaultRestSet}</b> שנ'</span>
       ${p._random ? `<span>משך משוער: <b>${estMinutesLabel(estimatePlanSec(p))}</b></span>` : ''}
     </div>
-    ${!p._random && !p.exercises.some(e=>e.pair) && p.exercises.filter(e=>!isCardioLike(e)).length>1
-      ? `<button class="btn btn-ghost btn-block" data-action="auto-pair" style="margin-bottom:10px">⇅ <span>סידור לזוגות, בלי מנוחה בין סטים</span></button>` : ''}
+    ${!p._random && (hasPairs || p.exercises.filter(e=>!isCardioLike(e)).length>1) ? `
+    <div class="mode-toggle" role="group" aria-label="צורת האימון" style="margin-bottom:12px">
+      <button type="button" class="mode-btn ${hasPairs?'':'active'}" aria-pressed="${!hasPairs}" data-action="set-pairs" data-mode="solo">רגיל</button>
+      <button type="button" class="mode-btn ${hasPairs?'active':''}" aria-pressed="${hasPairs}" data-action="set-pairs" data-mode="pairs">⇅ זוגות</button>
+    </div>` : ''}
     <div class="preview-list">${items}</div>
     ${p._random ? `<button class="btn btn-ghost btn-block" data-action="reroll-cali" style="margin-bottom:10px">${icon('defer')}<span>הגרלה מחדש</span></button>` : ''}
     <button class="btn btn-primary btn-block btn-lg" data-action="begin-session">${icon('play')}<span>התחלת אימון</span></button>
@@ -3879,14 +3938,14 @@ function renderSession(){
     const phaseClass = isExRest ? 'rest-ex' : 'rest';
     let nextLine='';
     const upPair = isExRest ? pairAt(plan.exercises, s.exIndex+1) : null;
-    const nextPairLine = upPair ? `<div class="pair-badge">⇅ זוג לסירוגין עם <b>${escapeHtml(plan.exercises[upPair.partner].name||'תרגיל')}</b></div>` : '';
+    const nextPairLine = upPair ? `<span class="pair-inline">⇅ לסירוגין עם <b>${escapeHtml(plan.exercises[upPair.partner].name||'תרגיל')}</b></span>` : '';
     if(upEx){
       let nextW = '';
       if(exUsesWeight(upEx)){
         const w = currentWeightFor(upEx);   // ביחידת התרגיל הבא
         if(w > 0) nextW = ` &middot; <span class="next-up-weight">${fmtWU(w, exUnit(upEx))}</span>`;
       }
-      nextLine = `<div class="next-up next-up-strong">${icon('flag')}<span>${upLabel}: <b>${escapeHtml(upEx.name||'תרגיל')}</b> &middot; ${isExRest ? nextEx.sets+" סטים" : "סט "+s.setIndex+" מתוך "+ex.sets} &middot; ${escapeHtml(exTargetLabel(upEx))}${nextW}</span>${exInfoBtn(isExRest ? s.exIndex+1 : s.exIndex)}</div>${nextPairLine}`;
+      nextLine = `<div class="next-up next-up-strong">${icon('flag')}<span>${upLabel}: <b>${escapeHtml(upEx.name||'תרגיל')}</b> &middot; ${isExRest ? nextEx.sets+" סטים" : "סט "+s.setIndex+" מתוך "+ex.sets} &middot; ${escapeHtml(exTargetLabel(upEx))}${nextW}${nextPairLine}</span>${exInfoBtn(isExRest ? s.exIndex+1 : s.exIndex)}</div>`;
     }else if(!isExRest){
       nextLine = `<div class="next-up">התרגיל הנוכחי: <b>${escapeHtml(ex.name||'תרגיל')}</b> &middot; סט הבא ${s.setIndex} מתוך ${ex.sets} &middot; ${escapeHtml(exTargetLabel(ex))}</div>`;
     }
@@ -3944,7 +4003,7 @@ function renderSession(){
   return `<div class="screen screen-session">
     <div class="session-head${listOpen?' list-open':''}" data-action="toggle-ex-list" role="button" aria-expanded="${listOpen?'true':'false'}" aria-label="הצגת כל תרגילי האימון">
       <div class="topbar" style="margin-bottom:0;">
-        <div style="flex:1; text-align:center;">
+        <div style="flex:1; min-width:0; text-align:center;">
           <div class="plan-name">${escapeHtml(plan.name)}</div>
           <div class="progress-text">תרגיל ${s.exIndex+1} מתוך ${plan.exercises.length}<span class="head-chevron">${icon('down')}</span></div>
           <div class="workout-elapsed">${icon('clock')}<span id="workout-elapsed">00:00</span></div>
@@ -4478,10 +4537,11 @@ document.body.addEventListener('click', async (e)=>{
       }
       break;
     }
-    case 'auto-pair': {
+    case 'set-pairs': {
       const cur = state.previewPlan;
-      if(!cur) break;
-      const next = autoPairPlan(cur);
+      const want = t.dataset.mode==='pairs';
+      if(!cur || cur.exercises.some((e,i)=>pairAt(cur.exercises,i))===want) break;
+      const next = want ? autoPairPlan(cur) : unpairPlan(cur);
       state.previewPlan = next;
       state.plans = state.plans.map(p=>p.id===next.id ? next : p);
       await savePlans(state.plans);
