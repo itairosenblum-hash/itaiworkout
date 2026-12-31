@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="אימון טיימר">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Roboto+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Karantina:wght@700&family=Roboto+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:#0d0f12;
@@ -1019,6 +1019,7 @@
     color:var(--text); font-family:inherit; font-size:14px; font-weight:700;
     text-align:right; transition:background .15s ease;
   }
+  .corner-menu-item[hidden]{display:none;}
   .corner-menu-item:active{background:rgba(var(--accent-rgb),0.13);}
   .corner-menu-item-icon{width:22px; height:22px; flex:none; display:flex; align-items:center; justify-content:center;}
   .corner-menu-item-icon svg{width:20px; height:20px; display:block;}
@@ -1152,6 +1153,204 @@
   .pair-link.on{padding:6px 10px; border:1px solid var(--accent-rest); border-radius:var(--radius-sm);}
   .pair-link.on .pair-link-t{font-weight:700; color:var(--accent-rest);}
   .pair-link.on input{width:56px; padding:6px; text-align:center; border-radius:8px; border:1px solid var(--border-bright); background:transparent; color:var(--text); font:inherit;}
+
+  /* =====================================================================
+     עיצוב חדש (ui2) — פעיל רק כשיש body.ui2. העיצוב הישן נשאר כמו שהוא מעליו,
+     והמעבר ביניהם בתפריט הפינתי. כל הכללים כאן תחומים ל-.ui2.
+     ===================================================================== */
+  body.ui2{
+    --bg:#0b0a09; --surface:#1c1915; --surface-solid:#1c1915; --surface-2:#26221d;
+    --border:rgba(244,239,230,.10); --border-bright:rgba(244,239,230,.18);
+    --text:#f4efe6; --text-dim:#b9b0a3;
+    --accent-rgb:255,178,62; --accent:rgb(var(--accent-rgb));
+    --accent-grad-a:#ffb23e; --accent-grad-b:#ffb23e; --accent-glow:transparent; --on-accent:#0b0a09;
+    --accent-rest:#ffb23e; --accent-rest-ex:#ffb23e; --danger:#ff7a6b;
+    --glass-rgb:244,239,230; --overlay-rgb:11,10,9; --glass:none;
+    --radius:16px; --radius-sm:12px;
+    --fill:#ffb23e; --tile:#1c1915; --knob:#35302a; --photo-filter:grayscale(1) sepia(.35) contrast(1.12) brightness(.92);
+    background:var(--bg);
+  }
+  body.ui2.theme-light{
+    --bg:#f3f3f1; --surface:#ffffff; --surface-solid:#ffffff; --surface-2:#ffffff;
+    --border:rgba(22,19,15,.12); --border-bright:rgba(22,19,15,.20);
+    --text:#16130f; --text-dim:#5c554b;
+    --accent-rgb:156,72,0; --accent:rgb(var(--accent-rgb));
+    --accent-grad-a:#ffb23e; --accent-grad-b:#ffb23e;
+    --accent-rest:#9c4800; --accent-rest-ex:#9c4800; --danger:#b3261e;
+    --glass-rgb:22,19,15; --overlay-rgb:243,243,241;
+    --tile:#ffffff; --knob:#e6e5e1; --photo-filter:grayscale(1) sepia(.12) contrast(1.05) brightness(1.12);
+  }
+  .ui2 .u-k{font-family:'Karantina','Heebo',sans-serif; font-weight:700; line-height:.86; letter-spacing:0;}
+  .ui2 #app-bg{display:none;}
+  .ui2 .screen{animation-duration:.22s;}
+  .ui2 .btn, .ui2 .icon-btn{box-shadow:none; text-shadow:none;}
+  .ui2 .btn-primary, .ui2 .btn-rest{background:var(--fill); color:#0b0a09; border-color:transparent; box-shadow:none; text-shadow:none;}
+  .ui2 .mode-toggle{background:var(--tile); border-color:transparent; padding:4px;}
+  .ui2 .mode-btn{min-height:44px; font-size:15px;}
+  .ui2 .mode-btn.active{background:var(--text); color:var(--bg); box-shadow:none;}
+  .ui2 .ex-title, .ui2 .topbar h1, .ui2 .done-screen h2{text-shadow:none;}
+  .ui2 .screen-editor > .topbar, .ui2 .screen-history > .topbar{background:transparent; border-color:transparent; padding:2px 0 2px 60px;}
+  .ui2 .screen-editor > .topbar h1, .ui2 .screen-history > .topbar h1{font-family:'Karantina','Heebo',sans-serif; font-size:40px; line-height:1;}
+  .ui2 .ex-card, .ui2 .warmup-toggle{background:var(--tile); border-color:var(--border);}
+  .ui2 .ex-card{backdrop-filter:none; -webkit-backdrop-filter:none;}
+  .ui2 .field input, .ui2 .field textarea{background:rgba(var(--glass-rgb),.05); border-color:var(--border);}
+  .ui2 .screen-editor > .field input, .ui2 .screen-editor > .field-row input{background:var(--tile);}
+  .ui2 .ex-card .mode-toggle{background:rgba(var(--glass-rgb),.07);}
+  .ui2 .hist-del-btn{width:44px; height:44px; background:transparent; border-color:transparent; opacity:.7;}
+  .ui2 .hist-dur{font-family:'Karantina','Heebo',sans-serif; font-size:28px; line-height:1; color:var(--text);}
+  .ui2 .hist-icon{display:none;}
+  .ui2 .ex-num{background:var(--fill); color:#0b0a09; border-color:transparent;}
+  .ui2 .hist-stat b{font-family:'Karantina','Heebo',sans-serif; font-size:48px; line-height:.95;}
+  .ui2 .hist-stat span, .ui2 .hist-meta{font-size:13px;}
+  .ui2 .modal-card{box-shadow:0 24px 64px rgba(0,0,0,.35);}
+  .ui2 .corner-menu{top:16px; left:16px;}
+  .ui2 .corner-menu-toggle{width:46px; height:46px; box-shadow:none; background:rgba(var(--overlay-rgb),.72); border-color:transparent;}
+  .ui2 .corner-menu.open .corner-menu-toggle{background:var(--fill); color:#0b0a09; box-shadow:none;}
+  .ui2 .corner-menu-panel{top:54px;}
+
+  .u-round{width:46px; height:46px; flex:none; border:0; border-radius:50%; background:rgba(var(--overlay-rgb),.72); color:var(--text); display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0;}
+  .u-round svg{width:20px; height:20px;}
+  .u-round:active, .u-cta:active{transform:scale(.97);}
+  .u-cta{height:62px; width:100%; border:0; border-radius:16px; background:var(--fill); color:#0b0a09; font:700 20px 'Heebo',sans-serif; display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; flex:none; transition:transform .1s ease;}
+  .u-cta.ink{background:var(--text); color:var(--bg);}
+  .u-cta:disabled{opacity:.4;}
+  .u-quiet{min-height:44px; width:100%; border:0; background:transparent; color:var(--text-dim); font:500 15px 'Heebo',sans-serif; display:flex; align-items:center; justify-content:center; gap:7px; cursor:pointer; flex:none;}
+  .u-quiet svg{width:16px; height:16px;}
+  .u-quiet.on{color:var(--accent);}
+  .ui2 button:focus-visible{outline:3px solid var(--accent); outline-offset:2px;}
+
+  /* בית */
+  .u-home.screen{padding:0; display:block; overflow-y:auto;}
+  .u-hero{position:relative; height:calc(var(--app-height,100dvh) * .74); min-height:470px; display:flex; flex-direction:column; justify-content:flex-end; padding:0 20px; overflow:hidden;}
+  .u-photo{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 12%; transform-origin:50% 30%; animation:uPush 12s ease-out both;}
+  .u-home .u-photo{animation-play-state:running;}
+  @keyframes uPush{from{transform:scale(1.1)} to{transform:scale(1)}}
+  @media (prefers-reduced-motion: reduce){ .u-photo{animation:none;} }
+  .u-scrim{position:absolute; inset:0; background:linear-gradient(180deg, rgba(var(--overlay-rgb),.5) 0, rgba(var(--overlay-rgb),0) 110px, rgba(var(--overlay-rgb),0) 34%, rgba(var(--overlay-rgb),.9) 68%, var(--bg) 88%);}
+  .u-brand{position:absolute; top:28px; right:20px; font-size:15px; font-weight:700;}
+  .u-body{position:relative;}
+  .u-eye{font-size:15px; font-weight:500; color:var(--accent); margin-bottom:6px;}
+  .u-h1{margin:0; text-wrap:balance;}
+  .u-meta{display:flex; flex-wrap:wrap; gap:4px 16px; margin-top:12px; font-size:15px; color:var(--text-dim);}
+  .u-row{display:flex; gap:10px; margin-top:18px;}
+  .u-row .u-cta{flex:1; width:auto; min-width:0;}
+  .u-row .u-square{width:62px; height:62px; flex:none; border:0; border-radius:16px; background:var(--tile); color:var(--text); display:flex; align-items:center; justify-content:center; cursor:pointer;}
+  .u-square svg{width:22px; height:22px;}
+  .u-rest{padding:22px 20px 28px; display:flex; flex-direction:column; gap:20px;}
+  .u-week-h{display:flex; justify-content:space-between; align-items:baseline; font-size:15px;}
+  .u-week-h span{color:var(--text-dim); font-size:14px;}
+  .u-week{display:flex; gap:6px; margin-top:10px;}
+  .u-week i{flex:1; height:8px; border-radius:4px; background:var(--knob);}
+  .u-week i.on{background:var(--fill);}
+  .u-cards{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;}
+  @media (min-width:600px){ .u-cards{grid-template-columns:repeat(3,minmax(0,1fr));} }
+  .u-card{position:relative; height:158px; border-radius:16px; overflow:hidden; background:#0b0a09; color:#f4efe6;}
+  .u-card img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 18%;}
+  .u-card::after{content:''; position:absolute; inset:0; background:linear-gradient(180deg, rgba(11,10,9,.05), rgba(11,10,9,.94) 82%); pointer-events:none;}
+  .u-card-go{position:absolute; inset:0; z-index:1; border:0; background:transparent; color:inherit; font-family:inherit; text-align:right; padding:0 12px 11px; display:flex; flex-direction:column; justify-content:flex-end; cursor:pointer;}
+  .u-card-go .u-k{font-size:27px; line-height:.92; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;}
+  .u-card-go small{font-size:13px; color:#cfc7ba; margin-top:5px;}
+  .u-card .u-round{position:absolute; top:6px; left:6px; z-index:2; width:44px; height:44px; background:rgba(11,10,9,.55); color:#f4efe6;}
+  .u-line{display:flex; align-items:center; gap:14px; width:100%; min-height:72px; padding:12px 16px; border:0; border-radius:16px; background:var(--tile); color:var(--text); font-family:inherit; text-align:right; cursor:pointer;}
+  .u-line .u-k{font-size:32px;}
+  .u-line small{display:block; font-size:14px; color:var(--text-dim); margin-top:3px;}
+  .u-line svg{width:24px; height:24px; flex:none; color:var(--accent);}
+  .u-two{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .u-two .u-quiet{background:var(--tile); border-radius:14px; min-height:52px; color:var(--text);}
+
+  /* לפני האימון */
+  .u-prev.screen{padding:0;}
+  .u-prev-scroll{flex:1; min-height:0; overflow-y:auto; position:relative;}
+  .u-prev-photo{position:relative; height:240px; padding:16px 20px 0; display:flex; flex-direction:column; justify-content:space-between; overflow:hidden;}
+  .u-prev-photo .u-scrim{background:linear-gradient(180deg, rgba(var(--overlay-rgb),.45) 0, rgba(var(--overlay-rgb),.1) 40%, var(--bg) 97%);}
+  .u-tools{position:relative; display:flex; gap:8px;}
+  .u-list{padding:0 20px 12px;}
+  .u-group{margin-top:16px;}
+  .u-group-h{font-size:14px; font-weight:500; color:var(--accent);}
+  .u-ex{display:flex; align-items:center; gap:12px; min-height:58px; border-bottom:1px solid var(--border);}
+  .u-ex .preview-thumb, .u-ex .preview-thumb-none{width:44px; height:44px; border-radius:10px; flex:none; filter:var(--photo-filter);}
+  .u-ex-n{flex:1; min-width:0; font-size:16.5px; font-weight:500; line-height:1.25;}
+  .u-ex-n small{display:block; font-size:13.5px; color:var(--text-dim); font-weight:400;}
+  .u-ex-s{font-size:15px; color:var(--text-dim); direction:ltr; white-space:nowrap;}
+  .u-foot{flex:none; padding:10px 20px 18px; background:var(--bg);}
+
+  /* אימון */
+  .u-ses.screen{padding:0 20px 14px; overflow-y:auto; overflow-x:hidden;}
+  .ui2 .u-ses .session-head{background:none; border:0; box-shadow:none; border-radius:0; backdrop-filter:none; -webkit-backdrop-filter:none; margin:0; padding:22px 0 0 60px; position:relative; z-index:6; flex:none; cursor:pointer;}
+  .u-head-row{display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:34px; font-size:16px; font-weight:700;}
+  .u-head-row .workout-elapsed{font:700 16px 'Heebo',sans-serif; color:var(--text); display:flex; align-items:center; gap:5px; margin:0;}
+  .u-head-row .workout-elapsed svg{width:14px; height:14px; color:var(--text-dim);}
+  .ui2 .u-ses .segments{margin:10px -0px 0 -60px; gap:4px;}
+  .ui2 .segments .seg{height:6px; background:rgba(var(--glass-rgb),.2); box-shadow:none; animation:none;}
+  .ui2 .segments .seg.done{background:var(--text);}
+  .ui2 .segments .seg.current{background:var(--fill); height:10px;}
+  .ui2 .segments .seg.pair-wait{background:var(--fill); opacity:.5;}
+  .ui2 .segments .seg.skipped{background:var(--danger);}
+  .ui2 .u-ses .ex-list-panel{left:0; right:0; margin-left:0;}
+  .u-media.ex-image-wrap{position:relative; flex:1 1 0; min-height:120px; width:auto; max-width:none; max-height:none; aspect-ratio:auto; margin:-22px -20px 0; border:0; border-radius:0; box-shadow:none; background:transparent; overflow:hidden;}
+  .u-media.ex-image-wrap img{filter:var(--photo-filter); object-fit:cover; object-position:50% 12%;}
+  .u-media.art{margin-top:12px; margin-inline:0;}
+  .u-media:not(.art)::after{content:''; position:absolute; inset:0; pointer-events:none; background:linear-gradient(180deg, var(--bg) 0, rgba(var(--overlay-rgb),.4) 26px, rgba(var(--overlay-rgb),0) 64px, rgba(var(--overlay-rgb),0) 62%, var(--bg) 100%);}
+  .theme-light .u-media.ex-image-wrap{margin:14px 0 0; border-radius:20px;}
+  .theme-light .u-media:not(.art)::after{display:none;}
+  .u-media .u-help{position:absolute; right:12px; bottom:12px; z-index:3; min-height:44px; padding:0 14px; border-radius:22px; text-decoration:none; background:rgba(11,10,9,.72); color:#f4efe6;}
+  .ui2 .ex-list-thumb{filter:var(--photo-filter);}
+  .u-muscle{position:absolute; left:16px; bottom:14px; z-index:2; width:52px; height:104px; padding:4px; border-radius:12px; background:rgba(11,10,9,.66); display:flex;}
+  .u-info{position:relative; z-index:2; flex:none; margin-top:14px;}
+  .u-sub{display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; margin-top:8px; font-size:16px; color:var(--text-dim);}
+  .u-sub b{color:var(--text);}
+  .u-sub .hot, .u-hot{color:var(--accent); font-weight:700;}
+  .u-help{border:0; background:transparent; color:var(--text); font:500 15px 'Heebo',sans-serif; text-decoration:underline; text-underline-offset:4px; min-height:44px; padding:0 2px; cursor:pointer;}
+  .u-tiles{display:grid; grid-template-columns:1fr 1.55fr; gap:10px; margin-top:8px; flex:none;}
+  .u-tiles.one{grid-template-columns:1fr;}
+  .u-tile{min-height:118px; border-radius:16px; background:var(--tile); display:flex; align-items:center; justify-content:center; padding:10px;}
+  .u-tile.col{flex-direction:column;}
+  .u-tile .num{font-size:82px; line-height:.8;}
+  .u-tile .cap{margin-top:8px; font-size:14px; color:var(--text-dim);}
+  .u-tile.w{justify-content:space-between;}
+  .u-tile.w .mid{text-align:center; min-width:0;}
+  .u-tile.w #w-val{font-family:'Karantina','Heebo',sans-serif; font-weight:700; font-size:60px; line-height:.84;}
+  .u-knob{width:52px; height:52px; border-radius:50%; border:0; background:var(--knob); color:var(--text); font:500 26px 'Heebo',sans-serif; cursor:pointer; flex:none;}
+  .u-knob:active{background:var(--fill); color:#0b0a09;}
+  .u-prevw{margin-top:6px; font-size:14px; color:var(--text-dim); min-height:20px; flex:none;}
+  .u-done-btn{height:78px; font-size:23px; margin-top:8px;}
+
+  /* שעון: צלחת משקל */
+  .u-plate{position:relative; container-type:size; flex:none; margin:0 auto; width:min(80vw,330px,calc(var(--app-height,100dvh) * .37)); aspect-ratio:1; color:#f4efe6; --accent:#ffb23e; --accent-rest:#ffb23e; --accent-rest-ex:#ffb23e;}
+  .u-plate svg{position:absolute; inset:0; width:100%; height:100%;}
+  .u-plate-in{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;}
+  .u-plate .ring-time{font-family:'Karantina','Heebo',sans-serif; font-weight:700; font-size:36cqmin; line-height:.82; letter-spacing:0; text-shadow:none; direction:ltr;}
+  .u-plate .cap{margin-top:2.5cqmin; font-size:max(12px,5cqmin); color:#cfc7ba; max-width:54cqmin; text-align:center; line-height:1.2;}
+  .u-plate.small{width:min(46vw,230px,calc(var(--app-height,100dvh) * .26));}
+  .u-clock-row{display:flex; align-items:center; justify-content:center; gap:14px; flex:none; margin-top:8px;}
+  .u-clock-row .u-plate{margin:0;}
+  .u-pill{min-width:56px; height:48px; border:0; border-radius:24px; padding:0 14px; background:rgba(var(--glass-rgb),.13); color:var(--text); font:700 16px 'Heebo',sans-serif; direction:ltr; cursor:pointer; flex:none;}
+  .u-blur{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; clip-path:inset(0); filter:blur(10px) brightness(.55); max-width:none; pointer-events:none;}
+  .theme-light .u-blur{filter:blur(14px) brightness(1.03) opacity(.55);}
+  .u-ses.rest > *:not(.u-blur){position:relative; z-index:1;}
+  .u-ses.rest .session-head{z-index:6;}
+  .u-restmain{flex:1; display:flex; flex-direction:column; justify-content:space-evenly; gap:12px; padding:14px 0; min-height:min-content;}
+  .u-next{display:flex; align-items:center; gap:14px; padding:12px; border-radius:18px; background:rgba(var(--overlay-rgb),.8); flex:none;}
+  .theme-light .u-next{background:#fff;}
+  .u-next-img{position:relative; width:92px; height:92px; flex:none; border-radius:12px; overflow:hidden; background:var(--knob);}
+  .u-next-img img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:var(--photo-filter);}
+  .u-next-t{min-width:0; flex:1; font-size:14.5px; color:var(--text-dim); line-height:1.35;}
+  .u-next-t .u-k{color:var(--text); font-size:32px; margin:3px 0 4px; line-height:.92;}
+  .u-tip{font-size:14px; color:var(--text-dim); line-height:1.45; text-align:center; padding:0 6px; flex:none;}
+  .u-next-h{display:flex; align-items:center; justify-content:space-between; margin:-8px 0 -4px;}
+  @media (max-height:820px){ .u-tip{display:none;} }
+  @media (max-height:720px){ .u-tile{min-height:92px;} .u-tile .num{font-size:62px;} .u-done-btn{height:66px;} .u-plate:not(.small){width:calc(var(--app-height,100dvh) * .29);} .u-next-img{width:72px; height:72px;} .u-restmain{padding:8px 0; gap:8px;} }
+
+  /* סיום */
+  .u-fin.screen{padding:0 20px 18px; justify-content:flex-end; overflow-y:auto;}
+  .u-fin .u-scrim{background:linear-gradient(180deg, rgba(var(--overlay-rgb),.1) 0, rgba(var(--overlay-rgb),0) 36%, rgba(var(--overlay-rgb),.9) 56%, var(--bg) 68%);}
+  .u-fin .u-photo{height:84%; object-position:50% 10%;}
+  .u-stats{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:20px;}
+  .u-stats .u-k{font-size:56px;}
+  .u-stats small{display:block; margin-top:6px; font-size:14px; color:var(--text-dim);}
+  .u-gain{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:12px; padding:12px 16px; border-radius:16px; background:var(--tile); font-size:16px; font-weight:700;}
+  .u-gain small{display:block; font-size:14px; font-weight:400; color:var(--text-dim);}
+  .u-gain .u-k{font-size:38px; color:var(--accent); direction:ltr; white-space:nowrap;}
 </style>
 </head>
 <body>
@@ -1175,6 +1374,10 @@
         <span class="theme-icon-moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span>
       </span>
       <span class="corner-menu-item-label">מצב בהיר / כהה</span>
+    </button>
+    <button id="ui-toggle-widget" class="corner-menu-item" type="button" data-action="toggle-ui">
+      <span class="corner-menu-item-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg></span>
+      <span class="corner-menu-item-label" id="ui-toggle-label">חזרה לעיצוב הישן</span>
     </button>
     <button id="auth-widget" class="corner-menu-item" type="button" data-action="auth-toggle" aria-label="התחברות / התנתקות מסנכרון" hidden>
       <span class="corner-menu-item-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg></span>
@@ -1995,7 +2198,7 @@ function applyTheme(theme){
   document.body.classList.toggle('theme-light', isLight);
   try{ localStorage.setItem(THEME_KEY, isLight?'light':'dark'); }catch(e){}
   const meta = document.querySelector('meta[name="theme-color"]');
-  if(meta) meta.setAttribute('content', isLight ? '#f3f1ec' : '#14171a');
+  if(meta) meta.setAttribute('content', ui2() ? (isLight ? '#f3f3f1' : '#0b0a09') : (isLight ? '#f3f1ec' : '#14171a'));
 }
 function currentTheme(){
   return document.body.classList.contains('theme-light') ? 'light' : 'dark';
@@ -3110,14 +3313,14 @@ function getBgPhoto(seed){
 function render(){
   let html='';
   switch(state.screen){
-    case 'home': html = renderHome(); break;
-    case 'preview': html = renderPreviewScreen(); break;
+    case 'home': html = ui2() ? renderHome2() : renderHome(); break;
+    case 'preview': html = ui2() ? renderPreview2() : renderPreviewScreen(); break;
     case 'history': html = renderHistory(); break;
     case 'editor': html = renderEditor(); break;
-    case 'session': html = renderSession(); break;
-    case 'done': html = renderDone(); break;
+    case 'session': html = ui2() ? renderSession2() : renderSession(); break;
+    case 'done': html = ui2() ? renderDone2() : renderDone(); break;
   }
-  const bgHtml = `<div id="app-bg"><img src="https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800&q=80" alt=""><div id="app-bg-overlay"></div></div>`;
+  const bgHtml = ui2() ? '' : `<div id="app-bg"><img src="https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800&q=80" alt=""><div id="app-bg-overlay"></div></div>`;
   // שמירת מיקום הגלילה: כשמרנדרים מחדש את אותו מסך (למשל עדכון ערך בעורך),
   // ה-innerHTML יוצר אלמנט גלילה חדש שמתחיל ב-0 — לכן שומרים ומשחזרים.
   const sameScreen = (render._lastScreen === state.screen) && state.screen !== 'session';
@@ -3411,7 +3614,7 @@ function renderHistory(){
       <div class="hist-item">
         <div class="hist-icon">${icon('dumbbell')}</div>
         <div class="hist-main">
-          <div class="hist-name">${escapeHtml(e.name||'אימון')}</div>
+          <div class="hist-name">${escapeHtml(ui2() ? planTitle(e).title : (e.name||'אימון'))}</div>
           <div class="hist-meta">${daysAgoLabel(e.d)} &middot; ${e.ex||0} תרגילים${skippedNote}</div>
         </div>
         <div class="hist-dur mono">${fmtTime(e.dur||0)}</div>
@@ -4051,6 +4254,240 @@ function renderModal(){
 }
 
 /* =========================================================
+   עיצוב חדש (ui2). משתמש באותם נתונים ובאותם data-action כמו הישן,
+   ולכן אפשר לעבור ביניהם בכל רגע, גם באמצע אימון.
+   ========================================================= */
+const UI_KEY = 'workoutAppUi_v1';   // 'new' | 'old'
+function ui2(){ return document.body.classList.contains('ui2'); }
+function applyUi(mode){
+  const isNew = mode!=='old';
+  document.body.classList.toggle('ui2', isNew);
+  try{ localStorage.setItem(UI_KEY, isNew?'new':'old'); }catch(e){}
+  const l = document.getElementById('ui-toggle-label');
+  if(l) l.textContent = isNew ? 'חזרה לעיצוב הישן' : 'מעבר לעיצוב החדש';
+  applyTheme(currentTheme());
+}
+function loadUi(){ try{ return localStorage.getItem(UI_KEY)==='old' ? 'old' : 'new'; }catch(e){ return 'new'; } }
+
+const uPhoto = (n, dark) => `img/${n}-${(dark || currentTheme()!=='light') ? 'dark' : 'light'}.jpg`;
+const uSize = (t, steps) => { const n=(t||'').length; for(const [max,px] of steps) if(n<=max) return px; return steps[steps.length-1][1]; };
+// "יום שישי – אימון 3: פלג גוף עליון (לפני נפח)" → כותרת קטנה, כותרת ראשית והערה
+function planTitle(p){
+  let t = (p.name||'אימון').trim(), note='', eye='';
+  const n = /\s*\(([^()]*)\)\s*$/.exec(t);
+  if(n && n.index>0){ note=n[1].trim(); t=t.slice(0,n.index).trim(); }
+  const c = /^([^:]{2,40}):\s*(.+)$/.exec(t);
+  if(c){ eye=c[1].trim(); t=c[2].trim(); }
+  return {eye, title:t, note};
+}
+function planPhoto(p){
+  let legs=0, all=0;
+  p.exercises.forEach(e=>{ const d=findExerciseEntry(e.name); if(d && d.m && !isCardioLike(e)){ all++; if(BODY_REGION[d.m[0]]==='legs') legs++; } });
+  if(all && legs/all>=.4) return 'squat';
+  let h=0; for(const ch of String(p.id)) h=(h*31+ch.charCodeAt(0))>>>0;
+  return ['pull','hands'][h%2];
+}
+function weekStart(){ const n=new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()-n.getDay()); }
+function weekHistory(){ const s=weekStart(); return loadHistory().filter(e=>{ const d=new Date(e.d); return !isNaN(d) && d>=s; }); }
+// האימון המוצע: לפי יום בשבוע שכתוב בשם התוכנית, אחרת זה שלא בוצע הכי הרבה זמן
+function pickNextPlan(plans){
+  const ok = plans.filter(p=>p.exercises && p.exercises.length);
+  if(!ok.length) return {plan:plans[0], tag:''};
+  const day = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'][new Date().getDay()];
+  const re = day==='שבת' ? /(^|\s)(יום\s+)?שבת(\s|$|[-–:,])/ : new RegExp('יום\\s+'+day);
+  const today = ok.find(p=>re.test(p.name||''));
+  const last = p=>{ const l=lastWorkoutFor(p.id); return l ? new Date(l.d).getTime() : 0; };
+  if(today && daysAgoLabel((lastWorkoutFor(today.id)||{}).d)!=='היום') return {plan:today, tag:'האימון של היום'};
+  return {plan: ok.slice().sort((a,b)=>last(a)-last(b))[0], tag:'הבא בתור'};
+}
+const uSets = p => p.exercises.reduce((a,e)=>a+(Number(e.sets)||0),0);
+const uHasPairs = p => p.exercises.some((e,i)=>pairAt(p.exercises,i));
+
+function renderHome2(){
+  if(!state.plans.length) return `
+  <div class="screen screen-home u-home">
+    <div class="u-hero"><img class="u-photo" src="${uPhoto('pull')}" alt=""><div class="u-scrim"></div><div class="u-brand">המאמן של איתי</div>
+      <div class="u-body"><h1 class="u-h1 u-k" style="font-size:76px">בונים את האימון הראשון</h1>
+        <div class="u-row"><button class="u-cta" data-action="new-plan">תוכנית חדשה</button></div></div></div>
+    <div class="u-rest">${renderSyncBanner()}<button class="u-quiet" data-action="load-example">טעינת תוכנית לדוגמה</button>${uCaliLine()}</div>
+  </div>`;
+  const {plan:p, tag} = pickNextPlan(state.plans);
+  const t = planTitle(p), last = lastWorkoutFor(p.id), wk = weekHistory();
+  const doneIds = new Set(wk.map(e=>e.id)), n = state.plans.length, done = state.plans.filter(x=>doneIds.has(x.id)).length;
+  const others = state.plans.filter(x=>x!==p).map(x=>{
+    const xt = planTitle(x), l = lastWorkoutFor(x.id);
+    return `<div class="u-card"><img src="${uPhoto(planPhoto(x),true)}" alt="">
+      <button class="u-card-go" data-action="start-plan" data-id="${x.id}"><span class="u-k">${escapeHtml(xt.title)}</span><small>${l ? 'בוצע '+daysAgoLabel(l.d) : x.exercises.length+' תרגילים'}</small></button>
+      <button class="u-round" data-action="edit-plan" data-id="${x.id}" aria-label="עריכת ${escapeHtml(x.name)}">${icon('edit')}</button></div>`;
+  }).join('');
+  return `<div class="screen screen-home u-home">
+    <div class="u-hero">
+      <img class="u-photo" src="${uPhoto(planPhoto(p))}" alt=""><div class="u-scrim"></div>
+      <div class="u-brand">המאמן של איתי</div>
+      <div class="u-body">
+        <div class="u-eye">${[tag, t.eye].filter(Boolean).map(escapeHtml).join(' · ')}</div>
+        <h1 class="u-h1 u-k" style="font-size:${uSize(t.title,[[16,88],[26,70],[42,56],[999,46]])}px">${escapeHtml(t.title)}</h1>
+        <div class="u-meta"><span>${p.exercises.length} תרגילים</span><span>${uSets(p)} סטים</span>${uHasPairs(p)?'<span>בזוגות</span>':''}${last?`<span>בוצע ${daysAgoLabel(last.d)}</span>`:''}</div>
+        <div class="u-row"><button class="u-cta" data-action="start-plan" data-id="${p.id}" ${p.exercises.length?'':'disabled'}>מתחילים</button>
+          <button class="u-square" data-action="edit-plan" data-id="${p.id}" aria-label="עריכת התוכנית">${icon('edit')}</button></div>
+      </div>
+    </div>
+    <div class="u-rest">
+      ${renderSyncBanner()}
+      ${n>1 && n<=7 ? `<div><div class="u-week-h"><b>השבוע</b><span>${done} מתוך ${n} אימונים</span></div>
+        <div class="u-week">${state.plans.map((x,i)=>`<i class="${i<done?'on':''}"></i>`).join('')}</div></div>` : ''}
+      ${others ? `<div class="u-cards">${others}</div>` : ''}
+      ${uCaliLine()}
+      <div class="u-two"><button class="u-quiet" data-action="new-plan">${icon('plus')}תוכנית חדשה</button><button class="u-quiet" data-action="open-history">${icon('history')}היסטוריה</button></div>
+    </div>
+  </div>`;
+}
+function uCaliLine(){
+  return `<button class="u-line" data-action="start-random-cali">${icon('zap')}<span><span class="u-k">קליסטניקס אקראי</span><small>כחצי שעה, בלי ציוד, אימון חדש בכל פעם</small></span></button>`;
+}
+
+function renderPreview2(){
+  const p = state.previewPlan;
+  if(!p){ state.screen='home'; return renderHome2(); }
+  const t = planTitle(p), weights = loadWeights(), hasPairs = uHasPairs(p);
+  const row = ex=>{
+    const img = findExerciseImage(ex.name), w = weights[weightKey(ex.name)];
+    const sub = [w ? fmtWUfromKg(w.w, exUnit(ex)) : '', ex.bilateral ? 'לכל צד' : ''].filter(Boolean).join(' · ');
+    const spec = ex.mode==='time' ? fmtTime(getTimeSeconds(ex)).replace(/^0/,'') : escapeHtml(String(ex.reps||''));
+    return `<div class="u-ex">${img ? `<img class="preview-thumb" src="${img.a}" alt="" loading="lazy"><div class="preview-thumb-none" style="display:none">${icon('dumbbell')}</div>` : `<div class="preview-thumb-none">${icon('dumbbell')}</div>`}
+      <div class="u-ex-n">${escapeHtml(ex.name)}${sub?`<small>${sub}</small>`:''}</div><div class="u-ex-s">${Number(ex.sets)>1 ? ex.sets+' × ' : ''}${spec}</div></div>`;
+  };
+  let groups='', solo='';
+  const flush = ()=>{ if(solo){ groups += `<div class="u-group">${solo}</div>`; solo=''; } };
+  p.exercises.forEach((ex,i)=>{
+    const pr = pairAt(p.exercises, i);
+    if(!pr){ solo += row(ex); return; }
+    if(pr.a!==i) return;
+    flush();
+    const r = pairRestOf(p.exercises, pr);
+    groups += `<div class="u-group"><div class="u-group-h">${r ? `לסירוגין, ${r} שניות מנוחה אחרי סבב` : 'לסירוגין, בלי מנוחה'}</div>${row(ex)}${row(p.exercises[pr.b])}</div>`;
+  });
+  flush();
+  const canPair = !p._random && (hasPairs || p.exercises.filter(e=>!isCardioLike(e)).length>1);
+  return `<div class="screen screen-preview u-prev">
+    <div class="u-prev-scroll">
+      <div class="u-prev-photo"><img class="u-photo" src="${uPhoto(p._random?'pull':planPhoto(p))}" alt=""><div class="u-scrim"></div>
+        <div class="u-tools"><button class="u-round" data-action="preview-back" aria-label="חזרה">${icon('back')}</button>
+          ${p._random ? '' : `<button class="u-round" data-action="edit-plan" data-id="${p.id}" aria-label="עריכה">${icon('edit')}</button><button class="u-round" data-action="delete-plan" data-id="${p.id}" aria-label="מחיקה">${icon('trash')}</button>`}</div>
+        <div class="u-body">${t.eye?`<div class="u-eye">${escapeHtml(t.eye)}</div>`:''}<h1 class="u-h1 u-k" style="font-size:${uSize(t.title,[[18,58],[32,46],[999,38]])}px">${escapeHtml(t.title)}</h1></div></div>
+      <div class="u-list">
+        <div class="u-meta">${t.note?`<span>${escapeHtml(t.note)}</span>`:''}<span>${p.exercises.length} תרגילים</span><span>${uSets(p)} סטים</span><span>${p._random ? 'כ-'+estMinutesLabel(estimatePlanSec(p)) : `מנוחה ${p.defaultRestSet} שנ'`}</span></div>
+        ${canPair ? `<div class="mode-toggle" role="group" aria-label="צורת האימון" style="margin-top:14px">
+          <button type="button" class="mode-btn ${hasPairs?'':'active'}" aria-pressed="${!hasPairs}" data-action="set-pairs" data-mode="solo">רגיל</button>
+          <button type="button" class="mode-btn ${hasPairs?'active':''}" aria-pressed="${hasPairs}" data-action="set-pairs" data-mode="pairs">זוגות</button></div>` : ''}
+        ${groups}
+      </div>
+    </div>
+    <div class="u-foot">${p._random?`<button class="u-quiet" data-action="reroll-cali">${icon('defer')}הגרלה מחדש</button>`:''}<button class="u-cta" data-action="begin-session">יאללה, לעבודה</button></div>
+  </div>`;
+}
+
+function uPlate(s, cap, small){
+  const {r,c} = ringGeometry();
+  return `<div class="u-plate${small?' small':''}"><svg viewBox="0 0 240 240" aria-hidden="true"><defs>
+    <radialGradient id="uRub" cx="38%" cy="28%" r="80%"><stop offset="0" stop-color="#5a5349"/><stop offset=".45" stop-color="#2c2823"/><stop offset="1" stop-color="#14110f"/></radialGradient>
+    <radialGradient id="uDish" cx="62%" cy="74%" r="80%"><stop offset="0" stop-color="#38322b"/><stop offset="1" stop-color="#141210"/></radialGradient>
+    <linearGradient id="uLip" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a39888"/><stop offset=".5" stop-color="#2a2621"/><stop offset="1" stop-color="#6a6155"/></linearGradient>
+    <linearGradient id="uShine" x1=".1" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".3" stop-color="#fff" stop-opacity="0"/><stop offset=".75" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#ffb23e" stop-opacity=".2"/></linearGradient></defs>
+    <circle cx="120" cy="120" r="118" fill="url(#uRub)"/><circle cx="120" cy="120" r="113" fill="none" stroke="url(#uShine)" stroke-width="9"/><circle cx="120" cy="120" r="117" fill="none" stroke="url(#uLip)" stroke-width="2"/>
+    <circle cx="120" cy="120" r="${r}" fill="none" stroke="#0b0a09" stroke-width="10"/>
+    <circle cx="120" cy="120" r="88" fill="url(#uDish)"/><circle cx="120" cy="120" r="88" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="5"/><circle cx="120" cy="120" r="91" fill="none" stroke="url(#uLip)" stroke-width="2.4"/>
+    <circle id="ring-progress" cx="120" cy="120" r="${r}" fill="none" stroke="#ffb23e" stroke-width="10" stroke-linecap="round" transform="rotate(-90 120 120)" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="0"/></svg>
+    <div class="u-plate-in"><div class="ring-time" id="ring-time" role="timer">${fmtTime(s.secondsLeft)}</div><div class="cap">${cap}</div></div></div>`;
+}
+const uAdj = d => `<button class="u-pill" data-action="adjust-rest" data-delta="${d}" aria-label="${d>0?'הוספת 15 שניות':'הורדת 15 שניות'}">${d>0?'+15':'−15'}</button>`;
+
+function renderSession2(){
+  const s = state.session, plan = s.plan, list = plan.exercises, ex = list[s.exIndex], nextEx = list[s.exIndex+1];
+  const isTimed = ex.mode==='time', active = s.phase==='active', isExRest = s.phase==='restExercise', isMove = s.phase==='pairMove';
+  const pairNow = !isExRest ? pairAt(list, s.exIndex) : null, mate = pairNow ? list[pairNow.partner] : null, mateOpen = !!mate && !exFinished(mate);
+  const segs = list.map((e,i)=>{
+    const st = sessionExStatus(s,i);
+    const cls = i===s.exIndex && !isExRest ? 'current' : (pairNow && i===pairNow.partner && st==='next') ? 'pair-wait'
+      : st==='done' ? 'done' : st==='skipped' ? 'skipped' : (st==='postponed' || e._postponed) ? 'postponed' : '';
+    return `<div class="seg ${cls}"></div>`;
+  }).join('');
+  const head = `<div class="session-head${s.listOpen?' list-open':''}" data-action="toggle-ex-list" role="button" aria-expanded="${!!s.listOpen}" aria-label="הצגת כל תרגילי האימון">
+    <div class="u-head-row"><div class="progress-text" style="margin:0">תרגיל ${s.exIndex+1} מתוך ${list.length}<span class="head-chevron">${icon('down')}</span></div>
+      <div class="workout-elapsed">${s.wakeLock?icon('lock'):''}<span id="workout-elapsed">00:00</span></div></div>
+    <div class="segments">${segs}</div>${s.listOpen ? renderSessionExList(s) : ''}</div>`;
+
+  if(active){
+    const im = ex._img;
+    const help = `<button class="u-help" type="button" data-action="show-ex-info" data-exi="${s.exIndex}">איך מבצעים</button>`;
+    const media = im
+      ? `<div class="ex-image-wrap u-media" data-action="show-ex-info" data-exi="${s.exIndex}"><img class="frame-a" src="${im.a}" alt="" onerror="this.style.display='none'"><img class="frame-b" src="${im.b}" alt="" onerror="this.style.display='none'"><div class="u-muscle">${renderBodySVG(ex._muscles)}</div>${help}</div>`
+      : `<div class="ex-image-wrap u-media art">${noImageInnerHtml(ex.name)}${help}</div>`;
+    const side = ex.bilateral && s.sidePhase ? (s.sidePhase==='right'?'צד ימין':'צד שמאל') : '';
+    const finish = side ? 'סיימתי '+side : (isTimed ? 'סיימתי מוקדם' : 'סיימתי את הסט');
+    const info = `<div class="u-info"><h1 class="u-h1 u-k" style="font-size:${uSize(ex.name,[[14,66],[24,54],[34,44],[999,36]])}px">${escapeHtml(ex.name||'תרגיל')}</h1>
+      <div class="u-sub">${side?`<span class="hot">${side}</span>`:''}<span>סט <b>${s.setIndex}</b> מתוך <b>${ex.sets}</b></span>${mateOpen?`<span>אחריו: <span class="hot">${escapeHtml(mate.name)}</span></span>`:''}</div></div>`;
+    let work;
+    if(isTimed){
+      work = `<div class="u-clock-row">${uAdj(15)}${uPlate(s,'ביצוע',true)}${uAdj(-15)}</div>`;
+    }else{
+      const reps = String(ex.reps||''), rs = reps.length>5 ? 34 : reps.length>3 ? 52 : 0;
+      const repsTile = `<div class="u-tile col"><div class="u-k num"${rs?` style="font-size:${rs}px"`:''}>${escapeHtml(reps)}</div><div class="cap">חזרות</div></div>`;
+      if(exUsesWeight(ex)){
+        const u = exUnit(ex), cw = currentWeightFor(ex), pw = s.prevWeights[weightKey(ex.name)], st = stepFor(u);
+        work = `<div class="u-tiles">${repsTile}<div class="u-tile w">
+          <button class="u-knob" data-action="weight-adj" data-delta="${st}" aria-label="הוספת ${fmtKg(st)}">+</button>
+          <div class="mid"><div id="w-val">${fmtKg(cw)}</div><div class="cap">${unitLabel(u)}${u==='lbs'?`<br><span id="w-kg-val">${fmtKg(cw*KG_PER_LB)}</span> ק"ג`:''}</div></div>
+          <button class="u-knob" data-action="weight-adj" data-delta="-${st}" aria-label="הפחתת ${fmtKg(st)}">−</button></div></div>
+          <div class="u-prevw">${pw ? 'בפעם הקודמת: '+fmtWUfromKg(pw.w,u) : ''}</div>`;
+      }else work = `<div class="u-tiles one">${repsTile}</div>`;
+    }
+    return `<div class="screen screen-session u-ses">${head}${media}${info}${work}
+      <button class="u-cta u-done-btn" data-action="finish-set">${finish}</button>
+      <button class="u-quiet" data-action="confirm-skip-ex">דלג על התרגיל</button></div>`;
+  }
+
+  // מנוחה / מעבר תחנה
+  const up = isExRest ? nextEx : ex, pairRest = isMove || (s.phase==='restSet' && mateOpen);
+  const cap = isMove ? 'עוברים תחנה' : isExRest ? 'מנוחה' : pairRest ? 'מנוחה אחרי סבב' : 'מנוחה בין סטים';
+  const upPair = isExRest ? pairAt(list, s.exIndex+1) : null;
+  let card = '', tip = '';
+  if(up){
+    const w = exUsesWeight(up) ? currentWeightFor(up) : 0;
+    const spec = [isExRest ? `${up.sets} ${Number(up.sets)===1?'סט':'סטים'}` : `סט ${s.setIndex} מתוך ${up.sets}`, up.mode==='time' ? exTargetLabel(up) : exTargetLabel(up)+' חזרות', w>0 ? fmtKg(w)+' '+unitLabel(exUnit(up)) : ''].filter(Boolean).map(escapeHtml).join(', ');
+    const exi = isExRest ? s.exIndex+1 : s.exIndex;
+    card = `<div class="u-next"><div class="u-next-img" data-action="show-ex-info" data-exi="${exi}">${up._img?`<img src="${up._img.b||up._img.a}" alt="" onerror="this.style.display='none'">`:''}</div>
+      <div class="u-next-t"><div class="u-next-h"><span>${isExRest?'התרגיל הבא':pairRest?'התחנה הבאה':'ממשיכים עם'}</span><button class="u-help" type="button" data-action="show-ex-info" data-exi="${exi}">איך מבצעים</button></div><div class="u-k">${escapeHtml(up.name||'תרגיל')}</div>${spec}${upPair?`<br><span class="u-hot">לסירוגין עם ${escapeHtml(list[upPair.partner].name)}</span>`:''}</div></div>`;
+    const tt = isExRest ? getTip(up._muscles) : null;
+    if(tt) tip = `<div class="u-tip">${escapeHtml(tt)}</div>`;
+  }
+  const canPost = isExRest && nextEx && (s.exIndex+1+(upPair?2:1) < list.length);
+  return `<div class="screen screen-session u-ses rest"><img class="u-blur" src="${uPhoto('squat')}" alt="">${head}
+    <div class="u-restmain">${uPlate(s,cap)}<div class="u-clock-row" style="margin:0">${uAdj(15)}${uAdj(-15)}</div>${tip}${card}</div>
+    <button class="u-cta ink" data-action="skip-rest">אני מוכן</button>
+    ${canPost ? `<button class="u-quiet${s.restPostponeDone?' on':''}" data-action="${s.restPostponeDone?'undo-postpone-next-ex':'postpone-next-ex'}">${s.restPostponeDone?icon('undo')+'נדחה, לחיצה לביטול':icon('defer')+'דלג וחזור בהמשך'}</button>` : ''}</div>`;
+}
+
+function renderDone2(){
+  const s = state.session;
+  if(!s) return renderHome2();
+  const sets = s.plan.exercises.reduce((a,e)=>a+(e._done||0),0), total = uSets(s.plan), wk = weekHistory().length;
+  const gains = [];
+  s.plan.exercises.forEach(e=>{
+    const k = weightKey(e.name), now = s.sessionWeights[k], prev = s.prevWeights[k];
+    if(now==null || !prev || !e._done || gains.some(g=>g.k===k)) return;
+    const u = exUnit(e), d = now - fromKg(prev.w,u);
+    if(d >= stepFor(u)*.5) gains.push({k, n:e.name, t:`+${fmtKg(Math.round(d*10)/10)} ${u==='lbs'?'lbs':'kg'}`});
+  });
+  return `<div class="screen screen-done u-fin"><img class="u-photo" src="${uPhoto('done')}" alt=""><div class="u-scrim"></div>
+    <div class="u-body"><h1 class="u-h1 u-k" style="font-size:min(26vw,128px); white-space:nowrap">עשית את זה</h1>
+      <div class="u-meta" style="font-size:16px">${escapeHtml(planTitle(s.plan).title)}${sets>=total?`. כל ${total} הסטים בוצעו.`:''}</div>
+      <div class="u-stats"><div><div class="u-k">${fmtTime(s.durationSec||0)}</div><small>זמן אימון</small></div><div><div class="u-k">${sets}</div><small>סטים</small></div><div><div class="u-k u-hot">${wk}</div><small>${wk===1?'אימון השבוע':'אימונים השבוע'}</small></div></div>
+      ${gains.slice(0,2).map(g=>`<div class="u-gain"><div>${escapeHtml(g.n)}<small>יותר מהפעם הקודמת</small></div><div class="u-k">${g.t}</div></div>`).join('')}
+      <div class="u-row"><button class="u-cta ink" data-action="finish-done">סיום</button></div></div></div>`;
+}
+
+/* =========================================================
    Timer tick animation (per-second, without full re-render)
    ========================================================= */
 let tickInterval=null;
@@ -4425,6 +4862,11 @@ document.body.addEventListener('click', async (e)=>{
       applyTheme(currentTheme()==='light' ? 'dark' : 'light');
       render();
       break;
+    case 'toggle-ui':
+      applyUi(ui2() ? 'old' : 'new');
+      render._lastScreen = null;
+      render();
+      break;
     case 'set-ex-unit': {
       const d = state.editorDraft;
       if(d && index!=null && d.exercises[index]){
@@ -4567,6 +5009,7 @@ document.body.addEventListener('click', async (e)=>{
         danger:true,
         onConfirm: async ()=>{
           state.plans = state.plans.filter(p=>p.id!==id);
+          if(state.screen==='preview'){ state.previewPlan=null; state.screen='home'; }
           await savePlans(state.plans);
         }
       };
@@ -4874,7 +5317,8 @@ app.addEventListener('focusout', (e)=>{
    Init
    ========================================================= */
 async function init(){
-  applyTheme(loadTheme()); // מחילים את ערכת הנושא השמורה לפני הרינדור הראשון
+  applyTheme(loadTheme());
+  applyUi(loadUi()); // מחילים את ערכת הנושא השמורה לפני הרינדור הראשון
   ensureHistoryIds();
   // רינדור מיידי מהעותק המקומי — בלי לחכות לרשת
   state.plans = loadLocalPlans();
