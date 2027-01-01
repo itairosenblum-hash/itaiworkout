@@ -69,7 +69,7 @@
     color:var(--text);
     font-family:'Heebo',system-ui,sans-serif;
     -webkit-font-smoothing:antialiased;
-    overscroll-behavior-x:none;
+    overscroll-behavior:none;   /* חוסם ריענון במשיכה למטה */
     transition:background .25s ease, color .25s ease;
   }
   #app{
@@ -1154,6 +1154,8 @@
   .pair-link.on .pair-link-t{font-weight:700; color:var(--accent-rest);}
   .pair-link.on input{width:56px; padding:6px; text-align:center; border-radius:8px; border:1px solid var(--border-bright); background:transparent; color:var(--text); font:inherit;}
 
+  html{overscroll-behavior:none;}
+  .screen{overscroll-behavior:contain;}
   /* =====================================================================
      עיצוב חדש (ui2) — פעיל רק כשיש body.ui2. העיצוב הישן נשאר כמו שהוא מעליו,
      והמעבר ביניהם בתפריט הפינתי. כל הכללים כאן תחומים ל-.ui2.
@@ -1341,6 +1343,18 @@
   @media (max-height:820px){ .u-tip{display:none;} }
   @media (max-height:720px){ .u-tile{min-height:92px;} .u-tile .num{font-size:62px;} .u-done-btn{height:66px;} .u-plate:not(.small){width:calc(var(--app-height,100dvh) * .29);} .u-next-img{width:72px; height:72px;} .u-restmain{padding:8px 0; gap:8px;} }
 
+  /* זוג שמגיע אחרי מנוחה: שתי התחנות באותו כרטיס */
+  .u-duo{display:block; padding:12px;}
+  .u-duo-h{font-size:14.5px; font-weight:700; color:var(--accent); margin-bottom:8px;}
+  .u-duo-r{display:flex; align-items:center; gap:12px;}
+  .u-duo-r + .u-duo-r{margin-top:8px; padding-top:8px; border-top:1px solid var(--border);}
+  .u-duo .u-next-img{width:64px; height:64px;}
+  .u-duo .u-next-t .u-k{font-size:25px; margin:0 0 3px;}
+  .u-duo .u-round{width:44px; height:44px; background:rgba(var(--glass-rgb),.1); font:700 17px 'Heebo',sans-serif;}
+  .u-restmain.duo .u-plate{width:min(80vw,330px,calc(var(--app-height,100dvh) * .31));}
+  @media (max-height:900px){ .u-restmain.duo .u-tip{display:none;} }
+  @media (max-height:720px){ .u-restmain.duo .u-plate{width:calc(var(--app-height,100dvh) * .25);} .u-duo .u-next-img{width:52px; height:52px;} }
+
   /* סיום */
   .u-fin.screen{padding:0 20px 18px; justify-content:flex-end; overflow-y:auto;}
   .u-fin .u-scrim{background:linear-gradient(180deg, rgba(var(--overlay-rgb),.1) 0, rgba(var(--overlay-rgb),0) 36%, rgba(var(--overlay-rgb),.9) 56%, var(--bg) 68%);}
@@ -1374,6 +1388,10 @@
         <span class="theme-icon-moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span>
       </span>
       <span class="corner-menu-item-label">מצב בהיר / כהה</span>
+    </button>
+    <button id="refresh-widget" class="corner-menu-item" type="button" data-action="refresh-app">
+      <span class="corner-menu-item-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg></span>
+      <span class="corner-menu-item-label">ריענון</span>
     </button>
     <button id="ui-toggle-widget" class="corner-menu-item" type="button" data-action="toggle-ui">
       <span class="corner-menu-item-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg></span>
@@ -2355,6 +2373,7 @@ function clearLocalData(){
     localStorage.removeItem(HISTORY_KEY);
     localStorage.removeItem(WEIGHTS_KEY);
     localStorage.removeItem(LOCAL_OWNER_KEY);
+    localStorage.removeItem(SESSION_KEY);
   }catch(e){}
   state.plans = [];
 }
@@ -3359,6 +3378,7 @@ function render(){
     startTickAnimation();
     fitSessionScreen();
   }
+  saveSession();
 }
 
 /* =========================================================
@@ -4453,17 +4473,30 @@ function renderSession2(){
   const upPair = isExRest ? pairAt(list, s.exIndex+1) : null;
   let card = '', tip = '';
   if(up){
-    const w = exUsesWeight(up) ? currentWeightFor(up) : 0;
-    const spec = [isExRest ? `${up.sets} ${Number(up.sets)===1?'סט':'סטים'}` : `סט ${s.setIndex} מתוך ${up.sets}`, up.mode==='time' ? exTargetLabel(up) : exTargetLabel(up)+' חזרות', w>0 ? fmtKg(w)+' '+unitLabel(exUnit(up)) : ''].filter(Boolean).map(escapeHtml).join(', ');
+    const specOf = (e, lead)=>{
+      const w = exUsesWeight(e) ? currentWeightFor(e) : 0;
+      return [lead, e.mode==='time' ? exTargetLabel(e) : exTargetLabel(e)+' חזרות', w>0 ? fmtKg(w)+' '+unitLabel(exUnit(e)) : ''].filter(Boolean).map(escapeHtml).join(', ');
+    };
+    const setsOf = e=>`${e.sets} ${Number(e.sets)===1?'סט':'סטים'}`;
+    const spec = specOf(up, isExRest ? setsOf(up) : `סט ${s.setIndex} מתוך ${up.sets}`);
     const exi = isExRest ? s.exIndex+1 : s.exIndex;
     card = `<div class="u-next"><div class="u-next-img" data-action="show-ex-info" data-exi="${exi}">${up._img?`<img src="${up._img.b||up._img.a}" alt="" onerror="this.style.display='none'">`:''}</div>
-      <div class="u-next-t"><div class="u-next-h"><span>${isExRest?'התרגיל הבא':pairRest?'התחנה הבאה':'ממשיכים עם'}</span><button class="u-help" type="button" data-action="show-ex-info" data-exi="${exi}">איך מבצעים</button></div><div class="u-k">${escapeHtml(up.name||'תרגיל')}</div>${spec}${upPair?`<br><span class="u-hot">לסירוגין עם ${escapeHtml(list[upPair.partner].name)}</span>`:''}</div></div>`;
+      <div class="u-next-t"><div class="u-next-h"><span>${isExRest?'התרגיל הבא':pairRest?'התחנה הבאה':'ממשיכים עם'}</span><button class="u-help" type="button" data-action="show-ex-info" data-exi="${exi}">איך מבצעים</button></div><div class="u-k">${escapeHtml(up.name||'תרגיל')}</div>${spec}</div></div>`;
+    if(upPair){
+      const r = pairRestOf(list, upPair);
+      card = `<div class="u-next u-duo"><div class="u-duo-h">הזוג הבא, לסירוגין${r ? `, ${r} שניות מנוחה אחרי סבב` : ''}</div>${[upPair.a, upPair.b].map(k=>{
+        const e = list[k];
+        return `<div class="u-duo-r"><div class="u-next-img" data-action="show-ex-info" data-exi="${k}">${e._img?`<img src="${e._img.b||e._img.a}" alt="" onerror="this.style.display='none'">`:''}</div>
+          <div class="u-next-t"><div class="u-k">${escapeHtml(e.name||'תרגיל')}</div>${specOf(e, setsOf(e))}</div>
+          <button class="u-round" type="button" data-action="show-ex-info" data-exi="${k}" aria-label="איך מבצעים ${escapeHtml(e.name||'')}">?</button></div>`;
+      }).join('')}</div>`;
+    }
     const tt = isExRest ? getTip(up._muscles) : null;
     if(tt) tip = `<div class="u-tip">${escapeHtml(tt)}</div>`;
   }
   const canPost = isExRest && nextEx && (s.exIndex+1+(upPair?2:1) < list.length);
   return `<div class="screen screen-session u-ses rest"><img class="u-blur" src="${uPhoto('squat')}" alt="">${head}
-    <div class="u-restmain">${uPlate(s,cap)}<div class="u-clock-row" style="margin:0">${uAdj(15)}${uAdj(-15)}</div>${tip}${card}</div>
+    <div class="u-restmain${upPair?' duo':''}">${uPlate(s,cap)}<div class="u-clock-row" style="margin:0">${uAdj(15)}${uAdj(-15)}</div>${tip}${card}</div>
     <button class="u-cta ink" data-action="skip-rest">אני מוכן</button>
     ${canPost ? `<button class="u-quiet${s.restPostponeDone?' on':''}" data-action="${s.restPostponeDone?'undo-postpone-next-ex':'postpone-next-ex'}">${s.restPostponeDone?icon('undo')+'נדחה, לחיצה לביטול':icon('defer')+'דלג וחזור בהמשך'}</button>` : ''}</div>`;
 }
@@ -4861,6 +4894,9 @@ document.body.addEventListener('click', async (e)=>{
     case 'toggle-theme':
       applyTheme(currentTheme()==='light' ? 'dark' : 'light');
       render();
+      break;
+    case 'refresh-app':
+      refreshApp();
       break;
     case 'toggle-ui':
       applyUi(ui2() ? 'old' : 'new');
@@ -5316,6 +5352,58 @@ app.addEventListener('focusout', (e)=>{
 /* =========================================================
    Init
    ========================================================= */
+/* ---------- שמירת אימון פעיל ----------
+   האימון נשמר במכשיר כל הזמן, כך שריענון, סגירה או ניקוי זיכרון של הדפדפן
+   לא מוחקים אותו: בפתיחה הבאה ממשיכים מאותו סט ומאותו שעון. */
+const SESSION_KEY = 'workoutAppSession_v1';
+const SESSION_MAX_AGE = 3*60*60*1000;
+function saveSession(){
+  try{
+    if(state.screen==='session' && state.session){
+      const {timerId, elapsedTimer, completeFn, wakeLock, listOpen, ...data} = state.session;
+      localStorage.setItem(SESSION_KEY, JSON.stringify({at:Date.now(), s:data}));
+    }else localStorage.removeItem(SESSION_KEY);
+  }catch(e){}
+}
+function readSavedSession(){
+  try{
+    const o = JSON.parse(localStorage.getItem(SESSION_KEY));
+    const d = o && o.s;
+    if(!d || Date.now()-o.at > SESSION_MAX_AGE || !d.plan || !d.plan.exercises || !d.plan.exercises[d.exIndex]) return null;
+    return d;
+  }catch(e){ return null; }
+}
+function resumeSession(d){
+  state.session = {...d, timerId:null, elapsedTimer:null, wakeLock:null, completeFn:null};
+  state.screen = 'session';
+  const s = state.session;
+  requestWakeLock();
+  document.addEventListener('pointerdown', ensureAudio, {once:true});   // צלילים דורשים נגיעה ראשונה
+  if(s.endTime){
+    s.completeFn = s.phase==='active' ? finishSet : endRest;
+    s.secondsLeft = Math.max(0, Math.ceil((s.endTime-Date.now())/1000));
+    render();
+    if(s.secondsLeft<=0){ s.endTime=null; s.completeFn(); return; }   // השעון נגמר בזמן שהדף היה סגור
+    runTicker();
+  }else if(s.phase==='active') enterActivePhase();
+  else endRest();
+}
+window.addEventListener('pagehide', saveSession);
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden') saveSession(); });
+setInterval(()=>{ if(state.screen==='session') saveSession(); }, 2000);
+
+async function refreshApp(){
+  saveSession();
+  try{
+    const r = await fetch(location.pathname, {cache:'reload'});   // מביא את הגרסה העדכנית, לא מהמטמון
+    if(!r.ok) throw 0;
+    location.reload();
+  }catch(e){
+    state.modal = {title:'אין חיבור לרשת', body:'לא ניתן לרענן כרגע. אפשר להמשיך להתאמן כרגיל.', confirmLabel:'הבנתי', onConfirm:()=>{}};
+    render();
+  }
+}
+
 async function init(){
   applyTheme(loadTheme());
   applyUi(loadUi()); // מחילים את ערכת הנושא השמורה לפני הרינדור הראשון
@@ -5324,7 +5412,8 @@ async function init(){
   state.plans = loadLocalPlans();
   const arranged = applyPairLayouts(state.plans);
   if(arranged) savePlans(arranged), state.plans = arranged;
-  render();
+  const saved = readSavedSession();
+  if(saved) resumeSession(saved); else render();
   setupRadio();
   setupCornerMenu();
   // Firebase: התחברות + מאזיני סנכרון. המאזינים ירנדרו מחדש כשיגיע מידע מהענן.
