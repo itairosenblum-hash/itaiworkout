@@ -1257,6 +1257,12 @@
   .u-line .u-k{font-size:32px;}
   .u-line small{display:block; font-size:14px; color:var(--text-dim); margin-top:3px;}
   .u-line svg{width:24px; height:24px; flex:none; color:var(--accent);}
+  /* בית בעמוד אחד: התמונה תופסת רק את הגובה שנשאר מעל שאר התוכן */
+  .u-home.fit{display:flex; flex-direction:column;}
+  .fit .u-hero{flex:1 0 auto; height:auto; min-height:0; padding-top:64px;}
+  .fit .u-rest{flex:none; padding-top:14px; gap:12px;}
+  .fit .u-card{height:132px;}
+  .fit .u-card-go .u-k{font-size:25px;}
   .u-two{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
   .u-two .u-quiet{background:var(--tile); border-radius:14px; min-height:52px; color:var(--text);}
 
@@ -4367,7 +4373,7 @@ function renderHome2(){
       <button class="u-card-go" data-action="start-plan" data-id="${x.id}"><span class="u-k">${escapeHtml(xt.title)}</span><small>${l ? 'בוצע '+daysAgoLabel(l.d) : x.exercises.length+' תרגילים'}</small></button>
       <button class="u-round" data-action="edit-plan" data-id="${x.id}" aria-label="עריכת ${escapeHtml(x.name)}">${icon('edit')}</button></div>`;
   }).join('');
-  return `<div class="screen screen-home u-home">
+  return `<div class="screen screen-home u-home fit">
     <div class="u-hero">
       <img class="u-photo" src="${uPhoto(planPhoto(p))}" alt=""><div class="u-scrim"></div>
       <div class="u-brand">המאמן של איתי</div>
