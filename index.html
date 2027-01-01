@@ -2281,6 +2281,7 @@ async function onAuthChanged(user){
     }
     if(fbUser && fbUser.uid === (user && user.uid)) attachCloudListeners();
   }
+  addMissedWorkout().catch(e=>console.warn('missed workout — will retry next launch', e));
   if(state.screen==='home' || state.screen==='history') render();
 }
 
@@ -2458,6 +2459,32 @@ function addHistoryEntry(entry){
     const data = Object.assign({}, entry); delete data.hid;
     fbHistoryCol().doc(entry.hid).set(fbClean(data)).catch(fbWriteFailed);
   }
+}
+// השלמה חד-פעמית: אימון 3 מ-1.1.2027 שנמחק בריענון לפני שנשמר (20 דק', בלי מתח).
+// שם ומספר התרגילים נלקחים מהתוכנית עצמה. מחיקה מההיסטוריה לא מחזירה אותו.
+const MISSED = {hid:'missed-20270101', d:'2027-01-01T07:40:00+02:00', dur:1200, skipped:1, until:'2027-01-08T00:00:00+02:00'};
+async function addMissedWorkout(){
+  if(Date.now() > Date.parse(MISSED.until)) return;
+  const user = fbUser, flag = 'workoutAppMissed_20270101_' + (user ? user.uid : 'local');
+  if(localStorage.getItem(flag)) return;
+  let plans = state.plans, hist = loadHistory();
+  if(user){
+    // רק מול השרת, כדי לא לרשום פעמיים ממכשיר עם עותק ישן
+    const [ps, hs] = await Promise.all([fbPlansRef().get({source:'server'}), fbHistoryCol().get({source:'server'})]);
+    if(fbUser !== user) return;
+    plans = ps.exists ? (ps.data().list || []) : [];
+    hist = hs.docs.map(x=>Object.assign({}, x.data(), {hid:x.id}));
+  }
+  const plan = plans.find(p=>/אימון\s*3(?!\d)/.test(p.name||'')) || plans.find(p=>p.id==='mqt2xq3u4mius7');
+  if(!plan) return;
+  const day = new Date(MISSED.d).toDateString();
+  const exists = hist.some(h=>h.hid===MISSED.hid || (h.id===plan.id && new Date(h.d).toDateString()===day));
+  if(!exists){
+    addHistoryEntry({hid:MISSED.hid, d:new Date(MISSED.d).toISOString(), id:plan.id, name:plan.name,
+      dur:MISSED.dur, ex:plan.exercises.length, skipped:MISSED.skipped});
+    if(state.screen==='home' || state.screen==='history') render();
+  }
+  localStorage.setItem(flag, '1');
 }
 function deleteHistoryEntry(hid){
   if(!hid) return;
